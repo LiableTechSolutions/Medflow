@@ -1,0 +1,13 @@
+MedFlow — offline edition. Licence terms (summary)
+
+1. MedFlow is licensed, not sold. A licence key from Liabletechs activates one installation for the modules, number
+   of users and period stated in the key.
+2. Your data is stored on your computer (C:\ProgramData\MedFlow\data) and belongs to you. MedFlow makes a daily
+   backup in the backups folder there; you are responsible for copying backups to a safe second location.
+3. When a licence ends, after any grace period, you can still view, print and export your data, but cannot add or
+   change records until a renewal key is entered.
+4. Do not copy, reverse-engineer or modify the software, or try to bypass the licence checks.
+5. The software is provided to support, not replace, clinical judgement. Liabletechs's liability is limited to the
+   licence fees paid in the last 12 months.
+
+Replace this text with your full licence agreement before distributing the installer.

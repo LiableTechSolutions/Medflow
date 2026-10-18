@@ -1,0 +1,5 @@
+spring:
+  datasource:
+    url: ${MEDFLOW_DB_URL:jdbc:postgresql://localhost:5432/medflow}
+    username: ${MEDFLOW_DB_USER:postgres}
+    password: ${MEDFLOW_DB_PASSWORD:}
