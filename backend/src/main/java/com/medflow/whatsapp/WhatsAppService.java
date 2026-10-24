@@ -20,6 +20,10 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Service
 public class WhatsAppService {
+    /** Tells the outbox job when there is work, so it doesn't query the database every few seconds. */
+    @org.springframework.beans.factory.annotation.Autowired
+    com.medflow.platform.WorkHint hint;
+
     private static final Logger log = LoggerFactory.getLogger(WhatsAppService.class);
     static final int MAX_ATTEMPTS = 60;
     private final JdbcClient db;
@@ -75,6 +79,7 @@ public class WhatsAppService {
                 values (?,?,?,?,?,?,?,?,?,?,?)""")
                 .params(tenant, number, patientId, name, text, attachment, channel, status, context, by, "QUEUED".equals(status) ? LocalDateTime.now() : null)
                 .update(keys, "id");
+        if ("QUEUED".equals(status)) hint.soon("whatsapp");
         return keys.getKey().longValue();
     }
 
@@ -101,6 +106,7 @@ public class WhatsAppService {
             LocalDateTime next = retry ? LocalDateTime.now().plusMinutes(Math.min(30, 1L << Math.min(attempts - 1, 5))) : null;
             db.sql("update whatsapp_message set status=?, error=?, attempts=?, next_try_at=? where id=?")
                     .params(retry ? "QUEUED" : "FAILED", e.getMessage(), attempts, next, id).update();
+            if (retry) hint.soon("whatsapp");
             return retry ? "QUEUED" : "FAILED";
         }
     }
@@ -108,6 +114,16 @@ public class WhatsAppService {
     /** The outbox: retries queued messages of every workspace that uses a connected number. */
     @Scheduled(initialDelay = 30_000, fixedDelay = 30_000)
     public void processOutbox() {
+        if (!hint.due("whatsapp")) return;
+        try {
+            processDue();
+        } finally {
+            hint.after("whatsapp", db.sql("select min(next_try_at) from whatsapp_message where status='QUEUED' and channel='EVOLUTION'")
+                    .query(LocalDateTime.class).optional().orElse(null));
+        }
+    }
+
+    private void processDue() {
         List<Map<String, Object>> due = db.sql("""
                 select id, tenant_id from whatsapp_message where status='QUEUED' and channel='EVOLUTION'
                   and (next_try_at is null or next_try_at <= ?) order by id limit 50""").param(LocalDateTime.now()).query().listOfRows();

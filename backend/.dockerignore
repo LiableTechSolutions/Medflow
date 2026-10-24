@@ -1,0 +1,6 @@
+target/
+target-client/
+data/
+releases/
+cloud-backups/
+*.log

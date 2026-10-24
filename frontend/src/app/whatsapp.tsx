@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ExternalLink, MessageCircle, Send } from 'lucide-react'
-import { api, WhatsAppSendInput } from '../api'
+import { api, apiUrl, WhatsAppSendInput } from '../api'
 import { Cfg, useApp } from './context'
 import { Modal } from './ui'
 import { CLIENT } from '../edition'
@@ -75,7 +75,7 @@ export function WhatsAppModal({ phone, patientId, context = 'general', vars = {}
   useEffect(() => {
     if (!attachPdf || CLIENT) return
     api.billLink(attachPdf.path).then(r => {
-      const url = window.location.origin + r.path
+      const url = apiUrl(r.path)
       setText(t => t.includes(url) ? t : `${t.trimEnd()}\n\nView your bill & pay by UPI: ${url}`)
     }).catch(() => {})
   }, [attachPdf?.path])

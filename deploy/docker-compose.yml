@@ -1,0 +1,46 @@
+# What runs on the server: the MedFlow API and Caddy (HTTPS front door).
+# Start / update:  cd ~/medflow/deploy && sudo docker compose up -d --build
+services:
+  api:
+    build: ../backend
+    restart: unless-stopped
+    env_file: .env                     # database address and passwords (not in Git; see .env.example)
+    environment:
+      MEDFLOW_PROFILE: postgres        # PostgreSQL (Neon) instead of the built-in H2
+      MEDFLOW_PRODUCTION: "true"       # refuses the development password; no demo clinic logins
+      PORT: "8080"
+      MEDFLOW_DATA_DIR: /data          # uploaded files (attachments)
+      MEDFLOW_RELEASES_DIR: /data/releases
+      MEDFLOW_CLOUD_BACKUPS_DIR: /data/cloud-backups
+      MEDFLOW_LICENSE_PRIVATE_KEY: /run/secrets/license-private.pem
+      SERVER_FORWARD_HEADERS_STRATEGY: native   # trust Caddy's X-Forwarded-* headers (real client IPs in the audit log)
+      # Small pool that empties when idle, so Neon can sleep (it is woken by the next request).
+      SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE: "5"
+      SPRING_DATASOURCE_HIKARI_MINIMUMIDLE: "0"
+      SPRING_DATASOURCE_HIKARI_IDLETIMEOUT: "60000"
+      SPRING_DATASOURCE_HIKARI_MAXLIFETIME: "300000"
+    volumes:
+      - medflow_data:/data                                      # survives rebuilds
+      - ./secrets/license-private.pem:/run/secrets/license-private.pem:ro
+    mem_limit: 700m
+    expose:
+      - "8080"                         # only Caddy can reach it, not the internet
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - api
+    env_file: .env                     # MEDFLOW_API_HOST
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data               # HTTPS certificates; never delete (no "down -v")
+      - caddy_config:/config
+
+volumes:
+  medflow_data:
+  caddy_data:
+  caddy_config:

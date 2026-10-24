@@ -31,6 +31,10 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class MessagingService {
+    /** Tells the outbox job when there is work, so it doesn't query the database every few seconds. */
+    @org.springframework.beans.factory.annotation.Autowired
+    com.medflow.platform.WorkHint hint;
+
     private static final Logger log = LoggerFactory.getLogger(MessagingService.class);
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
     private final JdbcClient db;
@@ -81,6 +85,7 @@ public class MessagingService {
                 values (?,?,?,?,?,?,?,'QUEUED',?,?)""")
                 .params(tenant, channel, to, subject, body, att == null ? null : att.fileName(), context, by, LocalDateTime.now()).update(keys, "id");
         long id = keys.getKey().longValue();
+        hint.soon("outbox");
         deliver(tenant, id, att);
         return id;
     }
@@ -102,12 +107,22 @@ public class MessagingService {
             db.sql("update message_outbox set status=?, error=?, attempts=?, next_try_at=? where id=?")
                     .params(retry ? "QUEUED" : "FAILED", cut(e.getMessage()), attempts,
                             retry ? LocalDateTime.now().plusMinutes(Math.min(30, 1L << Math.min(attempts - 1, 5))) : null, id).update();
+            if (retry) hint.soon("outbox");
             return retry ? "QUEUED" : "FAILED";
         }
     }
 
     @Scheduled(initialDelay = 40_000, fixedDelay = 30_000)
     public void processOutbox() {
+        if (!hint.due("outbox")) return;
+        try {
+            processDue();
+        } finally {
+            hint.after("outbox", db.sql("select min(next_try_at) from message_outbox where status='QUEUED'").query(LocalDateTime.class).optional().orElse(null));
+        }
+    }
+
+    private void processDue() {
         List<Map<String, Object>> due = db.sql("select id, tenant_id from message_outbox where status='QUEUED' and (next_try_at is null or next_try_at <= ?) order by id limit 50")
                 .param(LocalDateTime.now()).query().listOfRows();
         for (Map<String, Object> r : due) {

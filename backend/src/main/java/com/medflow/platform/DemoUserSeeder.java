@@ -8,21 +8,33 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Component;
 
-/** Creates demo users (and the vendor super admin) so a fresh install can sign in. Never runs in an installed copy. */
+/**
+ * Creates demo users (and the vendor super admin) so a fresh install can sign in. Never runs in an installed copy.
+ * On a public server (medflow.production=true) only the super admin is created, and only with a strong password
+ * from MEDFLOW_DEMO_PASSWORD — the server refuses to start with the well-known development password.
+ */
 @Component
 @ConditionalOnProperty(name = "medflow.mode", havingValue = "cloud", matchIfMissing = true)
 public class DemoUserSeeder implements ApplicationRunner {
+    static final String DEV_PASSWORD = "medflow123";
     private final JdbcClient db;
     private final String password;
+    private final boolean production;
 
-    public DemoUserSeeder(JdbcClient db, @Value("${medflow.demo-password}") String password) {
+    public DemoUserSeeder(JdbcClient db, @Value("${medflow.demo-password}") String password,
+                          @Value("${medflow.production:false}") boolean production) {
         this.db = db;
         this.password = password;
+        this.production = production;
     }
 
     @Override
     public void run(ApplicationArguments args) {
-        String[][] users = {
+        if (production && (DEV_PASSWORD.equals(password) || password.length() < 12)) {
+            throw new IllegalStateException("Production: set MEDFLOW_DEMO_PASSWORD (in deploy/.env) to a strong password of 12+ characters "
+                    + "for the first super admin login. The development password is not allowed on a public server.");
+        }
+        String[][] users = production ? new String[][]{{Tenant.PLATFORM, "superadmin@medflow.local", "Platform Owner", "SUPER_ADMIN"}} : new String[][]{
                 {Tenant.DEFAULT, "admin@medflow.local", "Clinic Admin", "ADMIN"},
                 {Tenant.DEFAULT, "doctor@medflow.local", "Dr. Meera Iyer", "DOCTOR"},
                 {Tenant.DEFAULT, "desk@medflow.local", "Front Desk", "RECEPTION"},

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CloudUpload, Copy, Download, KeyRound, Mail, MessageSquare, Plus, RefreshCw, RotateCcw, Save, Send, Trash2, Webhook } from 'lucide-react'
-import { api, ApiKeyRow, AuditRow, MessagingSettings, OnlineSettings, OutboxMessage, PaymentSettings, WebhookInfo } from '../api'
+import { api, apiUrl, ApiKeyRow, AuditRow, MessagingSettings, OnlineSettings, OutboxMessage, PaymentSettings, WebhookInfo } from '../api'
 import { useApp } from '../app/context'
 import { DataTable } from '../app/DataTable'
 import { when } from '../app/extras'
@@ -90,7 +90,7 @@ export function PaymentsPanel() {
   const save = async () => {
     try { setS(await api.savePayments(s)); await reload(); toast('Payment settings saved') } catch (e) { toast((e as Error).message, true) }
   }
-  const hook = window.location.origin + s.webhookPath
+  const hook = apiUrl(s.webhookPath)
   return (
     <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: 16 }}>
       <div className="card card-pad stack" style={{ gap: 10 }}>

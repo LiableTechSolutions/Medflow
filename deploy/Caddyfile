@@ -1,0 +1,9 @@
+# Caddy gets and renews the Let's Encrypt certificate by itself once the API hostname's
+# DNS record (DNS only / grey cloud) points at this server and ports 80/443 are open.
+{$MEDFLOW_API_HOST} {
+	encode gzip
+	request_body {
+		max_size 410MB
+	}
+	reverse_proxy api:8080
+}

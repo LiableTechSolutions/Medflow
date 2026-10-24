@@ -29,6 +29,10 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class WebhookService {
+    /** Tells the delivery job when there is work, so it doesn't query the database every few seconds. */
+    @org.springframework.beans.factory.annotation.Autowired
+    com.medflow.platform.WorkHint hint;
+
     public static final List<String> EVENTS = List.of("patient.created", "appointment.booked", "invoice.created", "invoice.paid",
             "pharmacy.sale.created", "payment.received");
     private static final Logger log = LoggerFactory.getLogger(WebhookService.class);
@@ -63,6 +67,7 @@ public class WebhookService {
                 if (!"*".equals(evs) && !List.of(evs.split(",")).contains(event)) continue;
                 db.sql("insert into webhook_delivery (endpoint_id, tenant_id, event, payload, status, next_try_at) values (?,?,?,?,'PENDING',?)")
                         .params(e.get("id"), tenant, event, payload.length() > 8000 ? payload.substring(0, 8000) : payload, LocalDateTime.now()).update();
+                hint.soon("webhooks");
             }
         } catch (Exception ex) {
             log.warn("Webhook not queued: {}", ex.getMessage());
@@ -71,6 +76,15 @@ public class WebhookService {
 
     @Scheduled(initialDelay = 20_000, fixedDelay = 15_000)
     public void deliverDue() {
+        if (!hint.due("webhooks")) return;
+        try {
+            deliverWaiting();
+        } finally {
+            hint.after("webhooks", db.sql("select min(next_try_at) from webhook_delivery where status='PENDING'").query(LocalDateTime.class).optional().orElse(null));
+        }
+    }
+
+    private void deliverWaiting() {
         var due = db.sql("""
                 select d.id, d.payload, d.event, d.attempts, e.url, e.secret from webhook_delivery d join webhook_endpoint e on e.id = d.endpoint_id
                 where d.status='PENDING' and (d.next_try_at is null or d.next_try_at <= ?) order by d.id limit 50""")

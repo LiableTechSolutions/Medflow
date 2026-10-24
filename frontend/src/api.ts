@@ -1,5 +1,14 @@
 const TOKEN_KEY = 'medflow.token'
 
+/**
+ * Where the API lives. Empty (the default) = same address as the web app, as in development (Vite proxy) and the
+ * installed app. A hosted web app on its own domain sets VITE_API_BASE at build time, e.g. https://api.example.com.
+ */
+export const API_BASE = ((import.meta.env.VITE_API_BASE as string | undefined) ?? '').replace(/\/+$/, '')
+const API = API_BASE + '/api/v1'
+/** Absolute address of an API path, for links that leave the app (bill links, webhook URLs). */
+export const apiUrl = (path: string) => (API_BASE || window.location.origin) + path
+
 export function getToken(): string | null {
   try { return localStorage.getItem(TOKEN_KEY) } catch { return null }
 }
@@ -16,7 +25,7 @@ const publicTenant = new URLSearchParams(window.location.search).get('tenant')
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getToken()
-  const r = await fetch('/api/v1' + path, {
+  const r = await fetch(API + path, {
     ...init,
     headers: {
       'Content-Type': 'application/json',
@@ -373,7 +382,7 @@ export const api = {
   uploadAttachment: async (entity: string, entityId: number, file: File, note?: string) => {
     const fd = new FormData(); fd.append('file', file)
     const token = getToken()
-    const r = await fetch(`/api/v1/attachments?entity=${entity}&entityId=${entityId}${note ? '&note=' + encodeURIComponent(note) : ''}`,
+    const r = await fetch(`${API}/attachments?entity=${entity}&entityId=${entityId}${note ? '&note=' + encodeURIComponent(note) : ''}`,
       { method: 'POST', body: fd, headers: token ? { Authorization: 'Bearer ' + token } : {} })
     if (!r.ok) { let m = r.statusText; try { m = (await r.json()).message ?? m } catch { /* */ } throw new ApiError(r.status, m) }
     return r.json() as Promise<FileAttachment[]>
@@ -382,7 +391,7 @@ export const api = {
   /** Opens / downloads a protected file (attachment or PDF) with the session token. */
   openFile: async (path: string, download?: string) => {
     const token = getToken()
-    const r = await fetch('/api/v1' + path, { headers: token ? { Authorization: 'Bearer ' + token } : {} })
+    const r = await fetch(API + path, { headers: token ? { Authorization: 'Bearer ' + token } : {} })
     if (!r.ok) { let m = r.statusText; try { m = (await r.json()).message ?? m } catch { /* */ } throw new ApiError(r.status, m) }
     const url = URL.createObjectURL(await r.blob())
     const a = document.createElement('a'); a.href = url
@@ -393,7 +402,7 @@ export const api = {
   billLink: (pdfPath: string) => get<{ path: string }>(pdfPath + '/link'),
   fileBase64: async (path: string) => {
     const token = getToken()
-    const r = await fetch('/api/v1' + path, { headers: token ? { Authorization: 'Bearer ' + token } : {} })
+    const r = await fetch(API + path, { headers: token ? { Authorization: 'Bearer ' + token } : {} })
     if (!r.ok) throw new ApiError(r.status, 'Could not make the PDF')
     const b = new Uint8Array(await r.arrayBuffer())
     let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000))
@@ -700,7 +709,7 @@ export const api = {
     uploadRelease: async (version: string, notes: string, file: File) => {
       const fd = new FormData(); fd.append('file', file); fd.append('version', version); fd.append('notes', notes)
       const token = getToken()
-      const r = await fetch('/api/v1/platform/releases', { method: 'POST', body: fd, headers: token ? { Authorization: 'Bearer ' + token } : {} })
+      const r = await fetch(API + '/platform/releases', { method: 'POST', body: fd, headers: token ? { Authorization: 'Bearer ' + token } : {} })
       if (!r.ok) { let m = r.statusText; try { m = (await r.json()).message ?? m } catch { /* */ } throw new ApiError(r.status, m) }
       return r.json() as Promise<Release[]>
     },
