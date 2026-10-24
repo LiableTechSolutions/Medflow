@@ -68,7 +68,7 @@ export default function Reports({ group }: { group?: string } = {}) {
         <button className="btn secondary" onClick={exportCsv} disabled={!r}><Download size={16} /> {t('common.export')} CSV</button>
         <button className="btn" onClick={() => r && print.report(cfg, { ...r, rows })} disabled={!r}><Printer size={16} /> {t('common.print')}</button>
       </PageHead>
-      <div className="builder" style={{ gridTemplateColumns: '280px 1fr' }}>
+      <div className="builder" style={{ ['--cols' as string]: '280px minmax(0, 1fr)' }}>
         <div className="card" style={{ position: 'sticky', top: 76 }}>
           {groups.map(g => (
             <div key={g} style={{ padding: '10px 10px 4px' }}>

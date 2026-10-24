@@ -4,6 +4,7 @@ import { CalendarCheck, CheckCircle2, Clock, MapPin, Phone, Star } from 'lucide-
 import { api, Doctor, Page, Section, FieldMode } from '../api'
 import { applyTheme } from '../app/context'
 import { initials, today } from '../app/ui'
+import { PhoneInput } from '../app/phone'
 
 type Site = { config: Record<string, string>; page: Page; doctors: Doctor[] }
 
@@ -113,7 +114,7 @@ function Booking({ heading, doctors, preview }: { heading?: string; doctors: Doc
         <form className="site-card" onSubmit={submit} style={{ maxWidth: 760 }}>
           <div className="form-grid">
             <label className="field">Your name *<input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></label>
-            {show('phone') && <label className="field">Mobile number{mark('phone')}<input inputMode="tel" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} /></label>}
+            {show('phone') && <label className="field">Mobile number{mark('phone')}<PhoneInput value={f.phone} onChange={v => setF({ ...f, phone: v })} /></label>}
             {show('gender') && <label className="field">Gender{mark('gender')}<select value={f.gender} onChange={e => setF({ ...f, gender: e.target.value })}>
               <option value="">Prefer not to say</option><option value="F">Female</option><option value="M">Male</option><option value="O">Other</option></select></label>}
             {show('age') && <label className="field">Age{mark('age')}<input type="number" min={0} max={130} value={f.age} onChange={e => setF({ ...f, age: e.target.value })} /></label>}

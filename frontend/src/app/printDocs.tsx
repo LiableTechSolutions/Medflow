@@ -3,6 +3,31 @@ import { Cfg } from './context'
 import { printDocument } from './print'
 import { Barcode } from './barcode'
 import { age, fmtDate, fmtTime, money } from './ui'
+import QRCode from 'qrcode'
+import { upiLink } from './extras'
+
+/** Scan-to-pay block for a bill: a UPI QR with the amount due already filled in. */
+export type PayQr = { src: string; amount: number; upiId: string; payee: string }
+
+export async function payQr(cfg: Cfg, amount: number, note: string): Promise<PayQr | undefined> {
+  const upiId = cfg['payments.upiId']
+  if (!upiId || !(amount > 0)) return undefined
+  const payee = cfg['payments.upiName'] || cfg['brand.name'] || 'Clinic'
+  try { return { src: await QRCode.toDataURL(upiLink(upiId, payee, amount, note), { width: 240, margin: 1 }), amount, upiId, payee } }
+  catch { return undefined }
+}
+
+function PayBlock({ q }: { q?: PayQr }) {
+  if (!q) return null
+  return (
+    <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10, padding: 8, border: '1px dashed #94a3b8', borderRadius: 6, breakInside: 'avoid' }}>
+      <img src={q.src} alt="UPI QR" style={{ width: 96, height: 96, imageRendering: 'pixelated' }} />
+      <div><div style={{ fontWeight: 700, fontSize: '1.15em' }}>Scan &amp; pay {money(q.amount)}</div>
+        <div style={{ fontSize: '.85em' }}>Any UPI app (GPay, PhonePe, Paytm, BHIM) — the amount is filled in.</div>
+        <div style={{ fontSize: '.8em' }}>UPI ID: {q.upiId} · {q.payee}</div></div>
+    </div>
+  )
+}
 
 const dt = (s?: string) => (s ? `${fmtDate(s)} ${fmtTime(s)}` : '—')
 
@@ -27,7 +52,7 @@ export function PrescriptionBody({ p, e }: { p: Patient; e: Encounter }) {
   )
 }
 
-export function InvoiceBody({ d }: { d: InvoiceDetail }) {
+export function InvoiceBody({ d, pay }: { d: InvoiceDetail; pay?: PayQr }) {
   const i = d.invoice
   return (
     <>
@@ -43,6 +68,7 @@ export function InvoiceBody({ d }: { d: InvoiceDetail }) {
         <div><span>Balance</span><span>{money(i.total - i.paid)}</span></div>
       </div>
       {d.payments.length > 0 && <div style={{ fontSize: '.85em', marginTop: 6 }}>Payments: {d.payments.map(p => `${p.method} ${money(p.amount)}`).join(', ')}</div>}
+      <PayBlock q={pay} />
     </>
   )
 }
@@ -64,7 +90,7 @@ export function LabBody({ o }: { o: LabOrder }) {
   )
 }
 
-export function PharmacyBody({ s }: { s: Sale }) {
+export function PharmacyBody({ s, pay }: { s: Sale; pay?: PayQr }) {
   const tax = Number(s.tax ?? 0)
   // GST per rate (CGST = SGST = half), as shown on Indian pharmacy bills.
   const byRate = new Map<number, { taxable: number; tax: number }>()
@@ -88,6 +114,7 @@ export function PharmacyBody({ s }: { s: Sale }) {
         {(s.payments ?? []).filter(p => p.kind === 'SALE').map((p, i) => <div key={i} style={{ fontSize: '.85em' }}><span>Paid · {p.method}</span><span>{money(p.amount)}</span></div>)}
         {Number(s.due ?? 0) > 0 && <div><span>Balance due</span><span>{money(Number(s.due))}</span></div>}
       </div>
+      <PayBlock q={pay} />
       <div style={{ fontSize: '.8em', textAlign: 'center', marginTop: 6 }}>Prices include GST. Medicines once sold are taken back only with the bill, in good condition.</div>
     </>
   )
@@ -151,9 +178,15 @@ export function formatCell(v: unknown, type: string): string {
 
 export const print = {
   prescription: (cfg: Cfg, p: Patient, e: Encounter) => printDocument(cfg, 'prescription', 'Prescription', <PrescriptionBody p={p} e={e} />),
-  invoice: (cfg: Cfg, d: InvoiceDetail) => printDocument(cfg, 'invoice', d.invoice.paid >= d.invoice.total ? 'Receipt' : 'Invoice', <InvoiceBody d={d} />),
+  invoice: async (cfg: Cfg, d: InvoiceDetail) => {
+    const pay = await payQr(cfg, d.invoice.total - d.invoice.paid, 'Invoice ' + d.invoice.invoiceNo)
+    printDocument(cfg, 'invoice', d.invoice.paid >= d.invoice.total ? 'Receipt' : 'Invoice', <InvoiceBody d={d} pay={pay} />)
+  },
   lab: (cfg: Cfg, o: LabOrder) => printDocument(cfg, 'lab', 'Laboratory report', <LabBody o={o} />),
-  pharmacy: (cfg: Cfg, s: Sale) => printDocument(cfg, 'pharmacy', 'Pharmacy bill', <PharmacyBody s={s} />),
+  pharmacy: async (cfg: Cfg, s: Sale) => {
+    const pay = await payQr(cfg, Number(s.due ?? 0), 'Bill ' + s.saleNo)
+    printDocument(cfg, 'pharmacy', 'Pharmacy bill', <PharmacyBody s={s} pay={pay} />)
+  },
   token: (cfg: Cfg, t: Token, queue: string) => printDocument(cfg, 'token', 'Token', <TokenBody t={t} queue={queue} />),
   report: (cfg: Cfg, r: Report) => printDocument(cfg, 'report', 'Report', <ReportBody r={r} />),
   label: (cfg: Cfg, o: LabOrder) => printDocument(cfg, 'label', '', <LabelBody o={o} />),

@@ -4,6 +4,7 @@ import { AccessMatrix, api, Doctor, RoleInfo, UserForm, UserRow } from '../api'
 import { useApp } from '../app/context'
 import { Modal } from '../app/ui'
 import { TempPasswordModal } from '../app/password'
+import { PhoneInput } from '../app/phone'
 
 export const ROLE_LABELS: Record<string, string> = {
   ADMIN: 'Administrator', DOCTOR: 'Doctor', NURSE: 'Nurse', RECEPTION: 'Front desk', PHARMACIST: 'Pharmacist',
@@ -54,7 +55,7 @@ export function Users() {
     if (!window.confirm(`Reset the password for ${u.fullName}? They will be signed out and get a temporary password.`)) return
     try { setReset(await api.resetUserPassword(u.id)) } catch (e) { toast((e as Error).message, true) }
   }
-  const edit = (u: UserRow) => setF({ id: u.id, fullName: u.fullName, email: u.email, role: u.role, extraRoles: u.roles.filter(r => r !== u.role), doctorId: u.doctorId ?? null })
+  const edit = (u: UserRow) => setF({ id: u.id, fullName: u.fullName, email: u.email, role: u.role, extraRoles: u.roles.filter(r => r !== u.role), doctorId: u.doctorId ?? null, phone: u.phone ?? '' })
   const toggleExtra = (code: string) => f && setF({ ...f, extraRoles: f.extraRoles.includes(code) ? f.extraRoles.filter(r => r !== code) : [...f.extraRoles, code] })
   const wantsDoctor = !!f && (f.role === 'DOCTOR' || f.extraRoles.includes('DOCTOR') || !!f.doctorId)
 
@@ -68,7 +69,7 @@ export function Users() {
           <tbody>{list.map(u => (
             <tr key={u.id}>
               <td><b>{u.fullName}</b>{u.id === me?.id && <span className="badge primary" style={{ marginLeft: 6 }}>You</span>}</td>
-              <td className="muted">{u.email}</td>
+              <td className="muted">{u.email}{u.mfaEnabled && <span className="badge good" style={{ marginLeft: 6 }} title="Two-step login on">2-step</span>}</td>
               <td><div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>{u.roles.map(r =>
                 <span key={r} className={'badge ' + (r === u.role ? 'primary' : '')} title={r === u.role ? 'Primary role (default dashboard)' : 'Extra role'}>{roleLabel(r, names)}</span>)}</div></td>
               <td className="small">{u.doctorName ?? <span className="muted">—</span>}</td>
@@ -89,6 +90,7 @@ export function Users() {
             {!f.id && <>
               <label className="field full">Full name<input autoFocus value={f.fullName} onChange={e => setF({ ...f, fullName: e.target.value })} /></label>
               <label className="field full">Email<input value={f.email} onChange={e => setF({ ...f, email: e.target.value })} /></label>
+              <label className="field full">Mobile (for password-reset codes by SMS)<PhoneInput value={f.phone} onChange={v => setF({ ...f, phone: v })} /></label>
             </>}
             <label className="field full"><span>Primary role <span className="small muted">(decides their default dashboard)</span></span>
               <select value={f.role} onChange={e => setF({ ...f, role: e.target.value, extraRoles: f.extraRoles.filter(r => r !== e.target.value) })}>

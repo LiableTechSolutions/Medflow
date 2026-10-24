@@ -175,6 +175,9 @@ public class AccessService implements ApplicationRunner {
         if (p.startsWith("/users") || p.startsWith("/access") || p.startsWith("/roles")) return "SET";
         // WhatsApp module: view = message log, edit = send; settings and connection are for administrators (checked in the controller).
         if (p.startsWith("/whatsapp")) return "WAP";
+        if (p.startsWith("/pdf/pharmacy")) return "PHM";
+        if (p.startsWith("/pdf/invoice")) return "BIL";
+        if (p.startsWith("/payments/settings") && !"GET".equals(method)) return "SET";
         boolean write = !"GET".equals(method);
         if (write && (p.startsWith("/config") || p.startsWith("/fields") || p.startsWith("/modules") || p.startsWith("/masters") || p.startsWith("/i18n"))) return "SET";
         return null;

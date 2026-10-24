@@ -8,6 +8,8 @@ import { LicensePanel } from '../app/license'
 import { initials, Modal, money, PageHead } from '../app/ui'
 import { Access, Languages, PrintTemplates, Users } from './SettingsAdmin'
 import FieldSettings from './FieldSettings'
+import { AuditPanel, DevelopersPanel, MessagingPanel, OnlinePanel, PaymentsPanel } from './SettingsExtras'
+import { COUNTRIES } from '../app/phone'
 
 const PRESETS: { name: string; primary: string; accent: string }[] = [
   { name: 'Teal care', primary: '#0f766e', accent: '#f59e0b' },
@@ -26,7 +28,12 @@ function Branding() {
   useEffect(() => setD(cfg), [cfg])
   useEffect(() => { api.themes().then(setTemplates).catch(() => {}) }, [])
   const set = (patch: Cfg) => { const n = { ...d, ...patch }; setD(n); applyTheme(n) }
-  const save = async () => { await api.saveConfig(d); await reload(); toast('Branding saved for all users') }
+  // Only what was changed here — sending the whole copy would undo settings others changed meanwhile (WhatsApp, payments …).
+  const save = async () => {
+    const changed = Object.fromEntries(Object.entries(d).filter(([k, v]) => v !== cfg[k] && !k.startsWith('tenant.')))
+    if (Object.keys(changed).length) await api.saveConfig(changed)
+    await reload(); toast('Branding saved for all users')
+  }
   const reset = () => { setD(cfg); applyTheme(cfg) }
   return (
     <div className="split">
@@ -37,6 +44,8 @@ function Branding() {
             <label className="field">Product / clinic name<input value={d['brand.name'] ?? ''} onChange={e => set({ 'brand.name': e.target.value })} /></label>
             <label className="field">Tagline<input value={d['brand.tagline'] ?? ''} onChange={e => set({ 'brand.tagline': e.target.value })} /></label>
             <label className="field">Phone<input value={d['brand.phone'] ?? ''} onChange={e => set({ 'brand.phone': e.target.value })} /></label>
+            <label className="field">Country (mobile numbers start with its code)<select value={d['phone.country'] || 'IN'} onChange={e => set({ 'phone.country': e.target.value })}>
+              {COUNTRIES.map(c => <option key={c.iso} value={c.iso}>{c.name} (+{c.code})</option>)}</select></label>
             <label className="field">Website domain<input placeholder="yourclinic.com" value={d['brand.domain'] ?? ''} onChange={e => set({ 'brand.domain': e.target.value })} /></label>
             <label className="field full">Address<input value={d['brand.address'] ?? ''} onChange={e => set({ 'brand.address': e.target.value })} /></label>
             <label className="field full">Logo URL<input placeholder="https://…/logo.png" value={d['brand.logo'] ?? ''} onChange={e => set({ 'brand.logo': e.target.value })} /></label>
@@ -144,10 +153,11 @@ function Services() {
 }
 
 export default function Settings() {
-  const { t } = useApp()
+  const { t, isAdmin } = useApp()
   const [tab, setTab] = useState('brand')
   const tabs: [string, string][] = [['brand', t('settings.branding')], ['users', t('settings.users')], ['access', t('settings.access')], ['fields', 'Patient & booking fields'],
     ['print', t('settings.print')], ['language', t('settings.language')], ['doctors', t('settings.doctors')], ['services', t('settings.services')],
+    ...(isAdmin ? [['messaging', 'Email & SMS'], ['payments', 'Payments'], ['developers', 'Developers'], ['audit', 'Audit log']] as [string, string][] : []),
     ...(CLIENT ? [['license', 'License'] as [string, string]] : [])]
   return (
     <>
@@ -162,7 +172,11 @@ export default function Settings() {
       {tab === 'language' && <Languages />}
       {tab === 'doctors' && <Doctors />}
       {tab === 'services' && <Services />}
-      {tab === 'license' && <LicensePanel />}
+      {tab === 'messaging' && <MessagingPanel />}
+      {tab === 'payments' && <PaymentsPanel />}
+      {tab === 'developers' && <DevelopersPanel />}
+      {tab === 'audit' && <AuditPanel />}
+      {tab === 'license' && <><LicensePanel /><OnlinePanel /></>}
     </>
   )
 }

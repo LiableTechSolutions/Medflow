@@ -24,6 +24,7 @@ test('queue: walk-in token is called and shows on the TV board', async ({ page, 
 })
 
 test('public website: a visitor books online, and the booking waits for registration', async ({ page, request }) => {
+  await api(request, await apiToken(request, USERS.admin)).put('/fields', { form: 'booking', key: 'phone', mode: 'OPTIONAL' })
   const name = 'E2E Visitor ' + uniq()
   await page.goto('/site')
   await page.locator('#book label:has-text("Your name") input').fill(name)

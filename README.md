@@ -115,6 +115,33 @@ To try the client edition without packaging: `npm run build:client` in `frontend
   see only the pharmacy (patients are "Customers", no clinic menus, only pharmacy reports — enforced by the API).
   Details: [packaging/README.md](packaging/README.md#whatsapp).
 
+### Platform features (all editions)
+
+- **Audit log** (Settings → Audit log, administrators): every change made in the app or through the API — who, when,
+  from where, the result, the data sent and, for main records (patients, users, bills, medicines …), the record before
+  and after. Passwords, keys and codes are masked.
+- **Notifications** (bell in the top bar): low stock, medicines expiring in 30 days, dues, new online bookings, pending
+  leave, failed messages and licence warnings, each linking to the screen that fixes it.
+- **Files on records:** patients (Files tab), invoices and supplier bills take PDFs, images, Word / Excel (10 MB each),
+  stored in `data/attachments/` and covered by backups.
+- **PDF bills:** invoices and pharmacy bills download as PDF and can be emailed or attached to WhatsApp.
+- **Email & SMS** (Settings → Email & SMS): the clinic's own SMTP account (Gmail, Outlook, Zoho …) and an SMS gateway
+  (Fast2SMS, Twilio or any URL-based gateway). Messages wait in an outbox when there is no internet.
+- **Forgot password:** "Forgot password?" on the sign-in screen sends a 6-digit code by email or SMS (users' mobile is set
+  in Settings → Users). Administrators can still reset anyone's password.
+- **Two-step login** (shield icon in the top bar): authenticator-app codes (works offline) with 8 one-time backup codes;
+  an administrator's password reset also switches it off.
+- **Payments** (Settings → Payments): free UPI QR on any bill with a balance (amount filled in), and optional Razorpay
+  payment links sent by SMS / email / WhatsApp; the bill is marked paid when Razorpay confirms (webhook) or on "Check".
+- **Developers** (Settings → Developers): API keys (read-only or read & write; header `X-Api-Key`), webhooks signed with
+  HMAC-SHA256 (`X-MedFlow-Signature`) for patient, appointment, invoice, pharmacy-sale and payment events, retried with
+  back-off. API documentation (OpenAPI) at `/api-docs/ui`.
+- **Install as an app (PWA):** on a phone or desktop browser MedFlow offers "Install" (download icon in the top bar). Only
+  the app shell is cached; patient data is never stored by the browser.
+- **Installed edition online services** (Settings → License → Updates & cloud backup): automatic update check, signed
+  update download and one-click install; daily encrypted cloud backup (AES-256, the clinic's own password — the vendor
+  can't read it), kept for the last 14 days, restorable on the same or a new PC.
+
 ### Reset demo data
 
 Stop the backend and delete `backend/data/`. Migrations and seed data are re-applied on the next start.

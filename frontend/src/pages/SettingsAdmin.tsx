@@ -46,7 +46,7 @@ export function PrintTemplates() {
   }
   const thermal = ['80mm', '50x25', '38x25'].includes(s.paper)
   return (
-    <div className="split" style={{ gridTemplateColumns: 'minmax(320px, 1fr) minmax(0, 1.4fr)' }}>
+    <div className="split" style={{ ['--cols' as string]: 'minmax(min(320px, 100%), 1fr) minmax(0, 1.4fr)' }}>
       <div className="stack">
         <div className="card card-pad">
           <div className="small bold muted" style={{ marginBottom: 8 }}>Document</div>

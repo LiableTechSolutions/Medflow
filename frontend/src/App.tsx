@@ -45,6 +45,7 @@ const Plans = CLIENT ? Gone : lazy(() => import('./pages/platform/Plans'))
 const Coupons = CLIENT ? Gone : lazy(() => import('./pages/platform/Coupons'))
 const PlatformBranding = CLIENT ? Gone : lazy(() => import('./pages/platform/Branding'))
 const Licenses = CLIENT ? Gone : lazy(() => import('./pages/platform/Licenses'))
+const Releases = CLIENT ? Gone : lazy(() => import('./pages/platform/Releases'))
 
 function Gone() {
   return <Navigate to="/app" replace />
@@ -122,6 +123,7 @@ export default function App() {
             <Route path="coupons" element={<Coupons />} />
             <Route path="branding" element={<PlatformBranding />} />
             <Route path="licenses" element={<Licenses />} />
+            <Route path="releases" element={<Releases />} />
           </Route>}
           <Route path="*" element={<Navigate to="/app" replace />} />
         </Routes>

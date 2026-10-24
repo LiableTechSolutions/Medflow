@@ -5,6 +5,8 @@ import { useApp } from '../../app/context'
 import { Empty, Modal, money } from '../../app/ui'
 import { print } from '../../app/printDocs'
 import { WhatsAppModal } from '../../app/whatsapp'
+import { BillActions } from '../../app/extras'
+import { PhoneInput } from '../../app/phone'
 
 /** A medicine = all batches with the same SKU. Stock and price come from batches that are not expired, nearest expiry first. */
 export type Med = {
@@ -55,6 +57,8 @@ export default function PharmacyBilling({ preload, onDone }: { preload: RxCandid
   const [lines, setLines] = useState<Line[]>([])
   const [phone, setPhone] = useState('')
   const [name, setName] = useState('')
+  const nameRef = useRef(name)
+  nameRef.current = name
   const [patient, setPatient] = useState<Patient | null>(null)
   const [found, setFound] = useState<Patient[]>([])
   const [doctor, setDoctor] = useState('')
@@ -89,11 +93,18 @@ export default function PharmacyBilling({ preload, onDone }: { preload: RxCandid
 
   // Customer by mobile number.
   useEffect(() => {
+    // `phone` is already in stored form: 10 digits for India, "+<code><number>" for other countries.
     const d = phone.replace(/\D/g, '')
-    if (patient && (patient.phone ?? '') === d) return
+    if (patient && (patient.phone ?? '') === phone) return
     setPatient(null)
-    if (d.length < 10) { setFound([]); return }
-    const t = setTimeout(() => api.patientsByPhone(d).then(list => { setFound(list); if (list.length === 1) { setPatient(list[0]); setName(list[0].fullName) } }).catch(() => {}), 250)
+    if (d.length < (phone.startsWith('+') ? 8 : 10)) { setFound([]); return }
+    // One customer with this number → pick them, unless a different name was already typed (then it's someone new
+    // sharing the number, e.g. family; the match is still offered as a button).
+    const t = setTimeout(() => api.patientsByPhone(phone).then(list => {
+      setFound(list)
+      const typed = nameRef.current.trim().toLowerCase()
+      if (list.length === 1 && (!typed || typed === list[0].fullName.toLowerCase())) { setPatient(list[0]); setName(list[0].fullName) }
+    }).catch(() => {}), 250)
     return () => clearTimeout(t)
   }, [phone]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -106,7 +117,8 @@ export default function PharmacyBilling({ preload, onDone }: { preload: RxCandid
   }, [q, meds])
   useEffect(() => setHi(0), [q])
 
-  const add = (m: Med, qty?: number) => {
+  /** `late`: added after a stock reload — the user may have moved on, so their cursor and typing are left alone. */
+  const add = (m: Med, qty?: number, late?: string) => {
     if (m.stock <= 0) { toast(`${m.name} is out of stock`, true); return }
     const step = qty ?? (m.packSize > 1 ? m.packSize : 1)
     setLines(ls => {
@@ -114,7 +126,10 @@ export default function PharmacyBilling({ preload, onDone }: { preload: RxCandid
       if (ex) return ls.map(l => l === ex ? { ...l, qty: Math.min(m.stock, l.qty + step) } : l)
       return [...ls, { med: m, qty: Math.min(m.stock, step), discountPct: 0 }]
     })
-    setQ(''); searchRef.current?.focus()
+    if (late === undefined) { setQ(''); searchRef.current?.focus(); return }
+    setQ(cur => cur.trim() === late ? '' : cur)
+    const at = document.activeElement
+    if (!at || at === document.body || at === searchRef.current) searchRef.current?.focus()
   }
   const onSearchKey = async (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setHi(h => Math.min(matches.length - 1, h + 1)) }
@@ -130,7 +145,7 @@ export default function PharmacyBilling({ preload, onDone }: { preload: RxCandid
         if (fresh) setStock(fresh)
         const s = typed.toLowerCase()
         const m = groupMeds(fresh ?? []).find(x => x.barcode === typed || x.sku.toLowerCase() === s || x.name.toLowerCase().includes(s) || (x.generic ?? '').toLowerCase().includes(s))
-        if (m) add(m); else toast(`No medicine matches "${typed}"`, true)
+        if (m) add(m, undefined, typed); else toast(`No medicine matches "${typed}"`, true)
       }
     }
   }
@@ -180,13 +195,13 @@ export default function PharmacyBilling({ preload, onDone }: { preload: RxCandid
   const save = async () => {
     if (!lines.length) return toast('Add medicines to the bill', true)
     if (scheduled.length && !doctor.trim()) return toast('Enter the prescribing doctor for ' + scheduled.map(l => l.med.name).join(', '), true)
-    if (due > 0 && !patient && !(name.trim() && phone.replace(/\D/g, '').length >= 10)) return toast('For credit, enter the customer name and mobile number', true)
+    if (due > 0 && !patient && !(name.trim() && phone.replace(/\D/g, '').length >= (phone.startsWith('+') ? 8 : 10))) return toast('For credit, enter the customer name and mobile number', true)
     setBusy(true)
     try {
       const payments = mode === 'SPLIT' ? (['CASH', 'UPI', 'CARD'] as const).filter(m => split[m] > 0).map(m => ({ method: m, amount: split[m] }))
         : mode === 'CREDIT' ? [] : [{ method: mode, amount: calc.total }]
       const sale = await api.sell({
-        patientId: patient?.id ?? null, customerName: patient ? undefined : name.trim() || undefined, customerPhone: phone.replace(/\D/g, '') || undefined,
+        patientId: patient?.id ?? null, customerName: patient ? undefined : name.trim() || undefined, customerPhone: phone || undefined,
         encounterId, doctorName: doctor.trim() || undefined, rxRef: rxRef.trim() || undefined,
         items: lines.map(l => ({ sku: l.med.sku, qty: l.qty, discountPct: l.discountPct })), discount: billDisc, payments, method: mode === 'CREDIT' ? 'CREDIT' : undefined,
       })
@@ -209,7 +224,7 @@ export default function PharmacyBilling({ preload, onDone }: { preload: RxCandid
   const showSubs = async (l: Line) => { setSubsFor(l); setSubs(await api.substitutes(l.med.sku).catch(() => [])) }
 
   return (
-    <div className="split" style={{ gridTemplateColumns: 'minmax(0, 1fr) 360px' }}>
+    <div className="split" style={{ ['--cols' as string]: 'minmax(0, 1fr) 360px' }}>
       <div className="stack">
         {preload && <div className="alert info"><ClipboardList size={18} /><div>Dispensing the prescription of <b>{preload.patientName}</b> from <b>{preload.doctorName}</b>. Quantities start at one strip — adjust to the prescribed days.</div></div>}
         <div className="card card-pad" style={{ position: 'relative' }}>
@@ -265,8 +280,8 @@ export default function PharmacyBilling({ preload, onDone }: { preload: RxCandid
 
       <div className="card card-pad stack" style={{ gap: 10, alignSelf: 'start', position: 'sticky', top: 76 }}>
         <b>Customer</b>
-        <input placeholder="Mobile number" value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" aria-label="Customer mobile" />
-        {found.length > 1 && !patient && <div className="row" style={{ flexWrap: 'wrap', gap: 4 }}>{found.map(p => <button key={p.id} className="btn ghost sm" onClick={() => { setPatient(p); setName(p.fullName) }}>{p.fullName}</button>)}</div>}
+        <PhoneInput placeholder="Mobile number" value={phone} onChange={setPhone} ariaLabel="Customer mobile" />
+        {found.length > 0 && !patient && <div className="row" style={{ flexWrap: 'wrap', gap: 4 }}><span className="small muted">Same number:</span>{found.map(p => <button key={p.id} className="btn ghost sm" onClick={() => { setPatient(p); setName(p.fullName) }}>{p.fullName}</button>)}</div>}
         <input placeholder="Customer name (walk-in if empty)" value={name} onChange={e => { setName(e.target.value); setPatient(null) }} aria-label="Customer name" />
         {patient && <div className="small muted">Regular customer · {patient.uhid}</div>}
         {scheduled.length > 0 && <>
@@ -314,6 +329,7 @@ export default function PharmacyBilling({ preload, onDone }: { preload: RxCandid
       {done && (
         <Modal title={`Bill ${done.sale.saleNo} saved`} onClose={() => setDone(null)}
           footer={<>
+            <BillActions kind="PHARMACY_SALE" id={done.sale.id} number={done.sale.saleNo} total={done.sale.total} due={Number(done.sale.due ?? 0)} name={done.sale.customerName} phone={done.sale.customerPhone} />
             <button className="btn secondary" onClick={() => print.pharmacy(cfg, done.sale)}><Printer size={16} /> Print</button>
             <button className="btn secondary" onClick={() => { setWa(done.sale); setDone(null) }}><MessageCircle size={16} color="#25D366" /> WhatsApp bill</button>
             <button className="btn" autoFocus onClick={() => setDone(null)}><X size={16} /> New bill</button></>}>
@@ -326,6 +342,7 @@ export default function PharmacyBilling({ preload, onDone }: { preload: RxCandid
         </Modal>
       )}
       {wa && <WhatsAppModal phone={wa.customerPhone} patientId={wa.patientId} context="invoice" onClose={() => setWa(null)}
+        attachPdf={{ path: `/pdf/pharmacy-sale/${wa.id}`, fileName: `${wa.saleNo}.pdf` }}
         vars={{ name: wa.customerName, invoiceNo: wa.saleNo, amount: money(wa.total), paid: money(Number(wa.paid ?? wa.total)), balance: money(Number(wa.due ?? 0)) }} />}
     </div>
   )

@@ -7,6 +7,7 @@ import { DataTable } from '../app/DataTable'
 import { dateLocale, Modal, PageHead, PatientPicker, Status, today } from '../app/ui'
 import { missing, RegisterBooking, Req, SamePhone, shown, useFieldRules } from '../app/patientForms'
 import { WhatsAppButton } from '../app/whatsapp'
+import { PhoneInput } from '../app/phone'
 
 const SLOTS: string[] = []
 for (let m = 9 * 60; m < 18 * 60; m += 30) SLOTS.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`)
@@ -60,7 +61,7 @@ export function BookModal({ patient, doctorId, date, time, onClose, onBooked }: 
         {who === 'existing' ? <PatientPicker value={p} onChange={setP} /> : (
           <div className="form-grid">
             <label className="field"><span>Name<span style={{ color: 'var(--bad)' }}> *</span></span><input autoFocus value={g.name} onChange={e => setG({ ...g, name: e.target.value })} /></label>
-            {s('phone') && <label className="field"><span>Mobile number<Req rules={rules} k="phone" /></span><input inputMode="tel" value={g.phone} onChange={e => setG({ ...g, phone: e.target.value })} /></label>}
+            {s('phone') && <label className="field"><span>Mobile number<Req rules={rules} k="phone" /></span><PhoneInput value={g.phone} onChange={v => setG({ ...g, phone: v })} /></label>}
             {s('gender') && <label className="field"><span>Gender<Req rules={rules} k="gender" /></span><select value={g.gender} onChange={e => setG({ ...g, gender: e.target.value })}>
               <option value="">Not given</option><option value="F">Female</option><option value="M">Male</option><option value="O">Other</option></select></label>}
             {s('age') && <label className="field"><span>Age<Req rules={rules} k="age" /></span><input type="number" min={0} max={130} value={g.age} onChange={e => setG({ ...g, age: e.target.value })} /></label>}
@@ -144,7 +145,7 @@ export default function Appointments() {
           <input type="date" value={date} onChange={e => setDate(e.target.value)} />
         </div>
         {view === 'calendar' ? (
-          <div className="cal" style={{ gridTemplateColumns: `70px repeat(${doctors.length}, minmax(170px, 1fr))` }}>
+          <div className="cal" style={{ gridTemplateColumns: `70px repeat(${doctors.length}, minmax(min(170px, 100%), 1fr))` }}>
             <div className="cal-col-head" style={{ borderLeft: 0 }} />
             {doctors.map(d => (
               <div className="cal-col-head" key={d.id}>

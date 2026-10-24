@@ -65,7 +65,7 @@ function BedBoard() {
       {wards.map(w => (
         <div className="card" key={w}>
           <div className="card-head"><h3>{w}</h3><span className="small muted">{beds.filter(b => b.wardName === w && b.admissionId).length}/{beds.filter(b => b.wardName === w).length} occupied · {money(beds.find(b => b.wardName === w)?.dailyRate)}/day</span></div>
-          <div className="card-pad" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 10 }}>
+          <div className="card-pad" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(170px, 100%), 1fr))', gap: 10 }}>
             {beds.filter(b => b.wardName === w).map(b => (
               <div key={b.id} className="card" style={{ padding: 12, borderTop: `4px solid ${BED_TONE[b.status]}`, cursor: b.admissionId || (edit && b.status === 'AVAILABLE') ? 'pointer' : 'default' }}
                 onClick={() => b.admissionId ? nav('/app/ipd/' + b.admissionId) : edit && b.status === 'AVAILABLE' ? setAdmit(b) : undefined}>

@@ -40,6 +40,10 @@ public class PharmacyController {
     private final JdbcClient db;
     private final EncounterController encounters;
 
+    /** Webhook events for the public API. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.medflow.webhooks.WebhookService webhooks;
+
     public PharmacyController(JdbcClient db, EncounterController encounters) {
         this.db = db;
         this.encounters = encounters;
@@ -243,7 +247,10 @@ public class PharmacyController {
                     .params(t, saleId, patientId, "SALE", p.method(), p.amount(), user.fullName()).update();
         }
         if (req.encounterId() != null) db.sql("update encounter set dispensed = true where tenant_id=? and id=?").params(t, req.encounterId()).update();
-        return sale(saleId);
+        Sale sold = sale(saleId);
+        webhooks.publish(t, "pharmacy.sale.created", com.medflow.webhooks.WebhookService.data("id", saleId, "saleNo", saleNo, "total", sold.total(), "due", sold.due(),
+                "customer", sold.customerName(), "items", sold.items().size()));
+        return sold;
     }
 
     /** Finds the customer by mobile (and name, when several share the number) or adds them. */

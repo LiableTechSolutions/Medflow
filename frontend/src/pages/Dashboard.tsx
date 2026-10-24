@@ -44,7 +44,7 @@ function Welcome() {
     <div className="ai-box" style={{ marginBottom: 20 }}>
       <div className="row"><Sparkles size={18} color="var(--primary)" /><b style={{ fontSize: 16 }}>Welcome to {cfg['brand.name']}! Your workspace is ready.</b><span className="spacer" />
         <button className="btn ghost sm" onClick={() => setParams({})}>Dismiss</button></div>
-      <div className="grid g3" style={{ marginTop: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
+      <div className="grid g3" style={{ marginTop: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))' }}>
         {steps.map(([title, to, hint], i) => (
           <Link key={title} to={to} className="card card-pad" style={{ color: 'var(--text)' }}>
             <div className="small muted">Step {i + 1}</div><b>{title}</b><div className="small muted">{hint}</div>

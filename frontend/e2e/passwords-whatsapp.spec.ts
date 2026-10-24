@@ -58,7 +58,7 @@ test.beforeEach(async ({ context }) => {
 
 test('whatsapp: patient record opens WhatsApp with the number and message filled in', async ({ page, context, request }) => {
   const a = api(request, await signIn(context, request, USERS.admin))
-  await a.put('/whatsapp/settings', { mode: 'LINK' })
+  await a.put('/whatsapp/settings', { mode: 'LINK', linkTarget: 'AUTO' })
   const phone = randomMobile()
   const p = await a.post('/patients', { fullName: 'E2E WhatsApp ' + uniq(), phone, gender: 'F', age: 30 })
   await page.goto('/app/patients/' + p.id)
@@ -76,7 +76,7 @@ test('whatsapp: patient record opens WhatsApp with the number and message filled
 })
 
 test('whatsapp: send to a number that is not saved anywhere', async ({ page, context, request }) => {
-  await api(request, await apiToken(request, USERS.admin)).put('/whatsapp/settings', { mode: 'LINK' })
+  await api(request, await apiToken(request, USERS.admin)).put('/whatsapp/settings', { mode: 'LINK', linkTarget: 'AUTO' })
   await signIn(context, request, USERS.desk)
   await page.goto('/app')
   await page.getByTitle('Send WhatsApp to any number').click()

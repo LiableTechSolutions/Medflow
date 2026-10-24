@@ -25,7 +25,7 @@ export default function Leads() {
   return (
     <>
       <PageHead title="Sales leads" sub="Demo requests from the product website" />
-      <div className="kanban" style={{ gridTemplateColumns: 'repeat(5, minmax(220px, 1fr))' }}>
+      <div className="kanban" style={{ gridTemplateColumns: 'repeat(5, minmax(min(220px, 100%), 1fr))' }}>
         {COLS.map(([k, label]) => {
           const col = list.filter(l => l.status === k)
           return (

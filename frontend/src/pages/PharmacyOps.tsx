@@ -50,7 +50,7 @@ export function PharmacyOrders() {
 
   return (
     <div className="stack">
-      <div className="grid g4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
+      <div className="grid g4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, 100%), 1fr))' }}>
         {counts.map(([s, n]) => <div key={s} className="card stat" style={{ padding: 14 }}><div><div className="stat-label" style={{ textTransform: 'capitalize' }}>{s.replace(/_/g, ' ').toLowerCase()}</div><div className="stat-value">{n}</div></div></div>)}
       </div>
       <DataTable rows={list} rowKey={o => o.id} storageKey="pharmacy-orders" exportName="pharmacy_orders" onRowClick={setOpen}

@@ -8,6 +8,7 @@ import { useApp } from '../app/context'
 import { DataTable } from '../app/DataTable'
 import { fmtDate, fmtTime, PageHead, PatientPicker, Status } from '../app/ui'
 import { WA_TEMPLATES, WaContext, waLink, waNumber, waTemplate } from '../app/whatsapp'
+import { PhoneInput } from '../app/phone'
 
 /**
  * WhatsApp module: send to one number or a list, the message log (resend failed ones), templates, and the connection
@@ -98,11 +99,11 @@ function SendPanel({ onSent }: { onSent: () => void }) {
   )
 
   return (
-    <div className="grid" style={{ gridTemplateColumns: 'minmax(300px, 1fr) minmax(300px, 1fr)', gap: 16, alignItems: 'start' }}>
+    <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: 16, alignItems: 'start' }}>
       <div className="card card-pad stack" style={{ gap: 12 }}>
         <h3 style={{ margin: 0 }}>To</h3>
         <label className="field">Mobile number <span className="small muted">(any number — it doesn't need to be saved)</span>
-          <input value={one} onChange={e => setOne(e.target.value)} placeholder="98765 43210" inputMode="tel" data-no-translate /></label>
+          <PhoneInput value={one} onChange={setOne} /></label>
         <div className="field"><span><Users size={14} /> Or build a list — add patients / customers</span><PatientPicker value={pick} onChange={addPatient} /></div>
         <label className="field">Paste numbers (one per line, optionally "Name, number")
           <textarea rows={3} value={paste} onChange={e => setPaste(e.target.value)} placeholder={'Asha Patil, 98765 43210\n9822012345'} data-no-translate /></label>
@@ -207,7 +208,7 @@ function ConnectionPanel() {
     <div className="stack">
       <div className="card card-pad">
         <h3 style={{ marginTop: 0 }}>How messages are sent</h3>
-        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12 }}>
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: 12 }}>
           {([
             ['LINK', <Link2 key="i" size={20} />, 'Click to send — free', 'MedFlow opens WhatsApp on the computer with the number and message filled in; the staff member presses Send. Nothing to set up. Works with any number, saved or not.'],
             ['EVOLUTION', <QrCode key="i" size={20} />, 'Connected number — automatic', 'Link your hospital\'s own WhatsApp number once by scanning a QR code. MedFlow then sends messages directly, without opening WhatsApp. Needs the free Evolution API server.'],
@@ -292,7 +293,7 @@ function EvolutionPanel({ s, setS, apiKey, setApiKey, save }: {
       {state?.state === 'error' && <div className="alert bad" style={{ marginTop: 12 }}>{state.message}</div>}
 
       {qr && (
-        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16, marginTop: 16 }}>
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap: 16, marginTop: 16 }}>
           <div className="card" style={{ padding: 16, textAlign: 'center' }}>
             {qr.qr ? <img src={qr.qr.startsWith('data:') ? qr.qr : 'data:image/png;base64,' + qr.qr} alt="WhatsApp QR code" style={{ width: 240, height: 240 }} />
               : <div className="muted small" style={{ padding: 40 }}>No QR code — use the pairing code.</div>}

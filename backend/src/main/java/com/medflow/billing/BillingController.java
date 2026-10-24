@@ -17,8 +17,12 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/invoices")
 public class BillingController {
-    private static final Set<String> METHODS = Set.of("CASH", "CARD", "UPI", "INSURANCE", "BANK");
+    private static final Set<String> METHODS = Set.of("CASH", "CARD", "UPI", "INSURANCE", "BANK", "ONLINE");
     private final JdbcClient db;
+
+    /** Webhook events for the public API. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.medflow.webhooks.WebhookService webhooks;
 
     public BillingController(JdbcClient db) {
         this.db = db;
@@ -99,7 +103,10 @@ public class BillingController {
         } else {
             refreshStatus(id);
         }
-        return get(id);
+        InvoiceDetail made = get(id);
+        webhooks.publish(Tenant.id(), "invoice.created", com.medflow.webhooks.WebhookService.data("id", id, "invoiceNo", made.invoice().invoiceNo(), "total", made.invoice().total(),
+                "patient", made.invoice().patientName(), "status", made.invoice().status()));
+        return made;
     }
 
     @PostMapping("/{id}/payments")
@@ -114,7 +121,10 @@ public class BillingController {
         db.sql("insert into payment (invoice_id, amount, method) values (?,?,?)").params(id, amount, method).update();
         db.sql("update invoice set paid = paid + ? where id=?").params(amount, id).update();
         refreshStatus(id);
-        return get(id);
+        InvoiceDetail after = get(id);
+        if ("PAID".equals(after.invoice().status())) webhooks.publish(Tenant.id(), "invoice.paid", com.medflow.webhooks.WebhookService.data("id", id,
+                "invoiceNo", after.invoice().invoiceNo(), "total", after.invoice().total()));
+        return after;
     }
 
     private void refreshStatus(long id) {

@@ -43,7 +43,7 @@ function Campaigns() {
         ]} />
       {edit && (
         <Modal title={edit.id ? 'Edit campaign' : 'New campaign'} wide onClose={() => setEdit(null)} footer={<><button className="btn secondary" onClick={() => setEdit(null)}>Cancel</button><button className="btn" onClick={save}>Save draft</button></>}>
-          <div className="split" style={{ gridTemplateColumns: '1.3fr 1fr' }}>
+          <div className="split" style={{ ['--cols' as string]: '1.3fr 1fr' }}>
             <div className="form-grid">
               <label className="field full">Campaign name / purpose<input value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} placeholder="e.g. Diabetes awareness week" /></label>
               <label className="field">Channel<select value={edit.channel} onChange={e => setEdit({ ...edit, channel: e.target.value })}>{CHANNELS.map(c => <option key={c}>{c}</option>)}</select></label>

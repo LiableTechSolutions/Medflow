@@ -101,7 +101,7 @@ export function NewCustomerModal({ initial, onClose, onCreated }: {
     <Modal title="New customer workspace" wide onClose={onClose}
       footer={<><span className="muted" style={{ marginRight: 'auto' }}>{f.trialDays > 0 ? `${f.trialDays}-day trial, then ` : ''}{quote ? `${money(quote.firstMonth)} first month` : ''}</span>
         <button className="btn secondary" onClick={onClose}>Cancel</button><button className="btn" disabled={busy || (slug !== null && !slug.available)} onClick={save}>{busy ? 'Provisioning…' : 'Create workspace'}</button></>}>
-      <div className="split" style={{ gridTemplateColumns: 'minmax(0, 1.5fr) minmax(240px, 1fr)' }}>
+      <div className="split" style={{ ['--cols' as string]: 'minmax(0, 1.5fr) minmax(min(240px, 100%), 1fr)' }}>
         <div className="form-grid">
           <div className="full small bold muted">Organisation</div>
           <label className="field">Organisation name<input autoFocus value={f.name} onChange={e => set({ name: e.target.value })} placeholder="e.g. Green Valley Clinic" /></label>

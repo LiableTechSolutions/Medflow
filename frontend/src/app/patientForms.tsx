@@ -3,6 +3,7 @@ import { CheckCircle2, UserPlus, Users } from 'lucide-react'
 import { api, Appointment, FieldMode, FieldRule, Patient, PatientInput } from '../api'
 import { useApp } from './context'
 import { age, initials, Modal } from './ui'
+import { PhoneInput } from './phone'
 
 export const RELATIONS: Record<string, string> = {
   SELF: 'Head of family', SPOUSE: 'Spouse', CHILD: 'Child', PARENT: 'Parent', SIBLING: 'Sibling', OTHER: 'Other relative',
@@ -106,7 +107,7 @@ export function PatientFields({ f, set, rules, editing, excludeId }: {
         <input autoFocus value={f.fullName ?? ''} onChange={e => set({ fullName: e.target.value })} /></label>
       {s('phone') && !editing && <>
         <label className="field"><span>Mobile number<Req rules={rules} k="phone" /></span>
-          <input inputMode="tel" placeholder="10-digit mobile" value={f.phone ?? ''} onChange={e => set({ phone: e.target.value })} /></label>
+          <PhoneInput value={f.phone} onChange={v => set({ phone: v })} /></label>
         <div className="field small muted" style={{ alignSelf: 'end' }}>One number can be shared by a whole family.</div>
         <SamePhone phone={f.phone} excludeId={excludeId} familyOf={f.familyOf} relation={f.relation ?? undefined}
           onFamily={(familyOf, relation) => set({ familyOf, relation })} />
@@ -130,7 +131,7 @@ export function PatientFields({ f, set, rules, editing, excludeId }: {
       {s('idProof') && <label className="field"><span>ID proof<Req rules={rules} k="idProof" /></span><input placeholder="e.g. Aadhaar ending 1234" value={f.idProof ?? ''} onChange={e => set({ idProof: e.target.value })} /></label>}
       {s('emergencyContact') && <>
         <label className="field"><span>Emergency contact name<Req rules={rules} k="emergencyContact" /></span><input value={f.emergencyName ?? ''} onChange={e => set({ emergencyName: e.target.value })} /></label>
-        <label className="field">Emergency contact phone<input inputMode="tel" value={f.emergencyPhone ?? ''} onChange={e => set({ emergencyPhone: e.target.value })} /></label>
+        <label className="field">Emergency contact phone<PhoneInput value={f.emergencyPhone} onChange={v => set({ emergencyPhone: v })} /></label>
       </>}
       {s('referredBy') && <label className="field"><span>Referred by<Req rules={rules} k="referredBy" /></span><input placeholder="Doctor, camp, friend…" value={f.referredBy ?? ''} onChange={e => set({ referredBy: e.target.value })} /></label>}
       {editing && <div className="field full small muted">To change or remove the mobile number, use <b>Family &amp; contact</b> on the patient record — the change is logged.</div>}

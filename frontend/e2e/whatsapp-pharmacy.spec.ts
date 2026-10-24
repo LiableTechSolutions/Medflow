@@ -8,7 +8,7 @@ test.beforeEach(async ({ context }) => {
 
 test('whatsapp module: has its own menu item and pages', async ({ page, context, request }) => {
   const a = api(request, await signIn(context, request, USERS.admin))
-  await a.put('/whatsapp/settings', { mode: 'LINK' })
+  await a.put('/whatsapp/settings', { mode: 'LINK', linkTarget: 'AUTO' })
   await page.goto('/app')
   await page.locator('aside.side nav').getByRole('link', { name: 'WhatsApp' }).click()
   await expect(page).toHaveURL(/\/app\/whatsapp/)
@@ -17,7 +17,7 @@ test('whatsapp module: has its own menu item and pages', async ({ page, context,
 
 test('whatsapp module: a list of numbers gets one ready message each (click to send)', async ({ page, context, request }) => {
   const a = api(request, await signIn(context, request, USERS.admin))
-  await a.put('/whatsapp/settings', { mode: 'LINK' })
+  await a.put('/whatsapp/settings', { mode: 'LINK', linkTarget: 'AUTO' })
   await page.goto('/app/whatsapp?tab=send')
   await page.locator('label:has-text("Paste numbers") textarea').fill('Asha Patil, 98765 43210\n9822012345\nnot a number')
   await page.getByRole('button', { name: 'Add to list' }).click()
@@ -97,7 +97,7 @@ test('pharmacy edition: a pharmacy-only workspace shows only pharmacy things', a
 
 test('whatsapp: a pharmacist can message any number', async ({ page, context, request }) => {
   const a = api(request, await apiToken(request, USERS.admin))
-  await a.put('/whatsapp/settings', { mode: 'LINK' })
+  await a.put('/whatsapp/settings', { mode: 'LINK', linkTarget: 'AUTO' })
   await signIn(context, request, USERS.pharmacy)
   await page.goto('/app/whatsapp?tab=send')
   await page.locator('label:has-text("Mobile number") input').fill('9822012345')

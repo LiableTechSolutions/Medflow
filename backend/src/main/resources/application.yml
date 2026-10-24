@@ -2,6 +2,8 @@ server:
   port: ${PORT:8081}
   error:
     include-stacktrace: never
+  mime-mappings:
+    webmanifest: application/manifest+json
 
 spring:
   application:
@@ -14,6 +16,20 @@ spring:
     locations: classpath:db/migration
   jackson:
     default-property-inclusion: always
+  servlet:
+    multipart:
+      # Attachments are limited to 10 MB in code; app releases (vendor) can be large.
+      max-file-size: 400MB
+      max-request-size: 400MB
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /api-docs/ui
+  paths-to-match: /api/v1/**
+  paths-to-exclude: /api/v1/platform/**, /api/v1/public/cloud-backup/**, /api/v1/developer/**
+  default-produces-media-type: application/json
 
 medflow:
   cors-origins: ${MEDFLOW_CORS:http://localhost:5173,http://localhost:5174,http://localhost:5175}

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { Building2, Gauge, Globe, Inbox, KeyRound, LogOut, Palette, Tag, Tags, UserPlus } from 'lucide-react'
+import { Building2, Gauge, Globe, Inbox, KeyRound, LogOut, Palette, Tag, Tags, UploadCloud, UserPlus } from 'lucide-react'
 import { api } from '../../api'
 import { useApp } from '../../app/context'
 import { initials } from '../../app/ui'
@@ -11,6 +11,7 @@ const NAV = [
   { to: '/platform/leads', label: 'Sales leads', icon: <Inbox size={18} /> },
   { to: '/platform/coupons', label: 'Coupons', icon: <Tag size={18} /> },
   { to: '/platform/licenses', label: 'Licenses (installed)', icon: <KeyRound size={18} /> },
+  { to: '/platform/releases', label: 'App releases', icon: <UploadCloud size={18} /> },
   { to: '/platform/plans', label: 'Plans & editions', icon: <Tags size={18} /> },
   { to: '/platform/branding', label: 'Branding & themes', icon: <Palette size={18} /> },
 ]

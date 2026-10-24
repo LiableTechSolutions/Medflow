@@ -29,7 +29,7 @@ export default function Plans() {
       <PageHead title="Plans & editions" sub="Plans decide billing; editions decide which modules a new workspace starts with">
         <button className="btn" onClick={() => setEdit({ ...BLANK, isNew: true })}><Plus size={16} /> New plan</button>
       </PageHead>
-      <div className="grid g4" style={{ marginBottom: 24, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+      <div className="grid g4" style={{ marginBottom: 24, gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))' }}>
         {plans.map(p => {
           const on = tenants.filter(t => t.plan === p.code && t.status === 'ACTIVE')
           return (

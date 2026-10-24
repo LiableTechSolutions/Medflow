@@ -104,7 +104,7 @@ export default function PlatformBranding() {
       {edit && (
         <Modal title={edit.id ? `Edit ${edit.name}` : 'New theme template'} wide onClose={() => setEdit(null)}
           footer={<><button className="btn secondary" onClick={() => setEdit(null)}>Cancel</button><button className="btn" onClick={saveTheme}>Save template</button></>}>
-          <div className="split" style={{ gridTemplateColumns: '1fr 1fr' }}>
+          <div className="split" style={{ ['--cols' as string]: '1fr 1fr' }}>
             <div className="form-grid">
               <label className="field full">Name<input value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} /></label>
               <label className="field full">Description<input value={edit.description ?? ''} onChange={e => setEdit({ ...edit, description: e.target.value })} /></label>

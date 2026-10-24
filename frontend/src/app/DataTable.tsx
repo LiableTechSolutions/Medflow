@@ -48,10 +48,12 @@ function store(key: string | undefined, v: object) {
  * column chooser, saved views, paging and CSV / Excel export of exactly what is on screen.
  */
 export function DataTable<T>({ rows, columns, rowKey, onRowClick, storageKey, title, actions, toolbar, emptyText = 'No records found.',
-  pageSize: initialPageSize = 25, exportName, rowStyle }: {
+  pageSize: initialPageSize = 25, exportName, rowStyle, onSearch }: {
   rows: T[]; columns: Column<T>[]; rowKey: (row: T) => string | number; onRowClick?: (row: T) => void; storageKey?: string
   title?: ReactNode; actions?: ReactNode; toolbar?: ReactNode; emptyText?: string; pageSize?: number; exportName?: string
   rowStyle?: (row: T) => React.CSSProperties | undefined
+  /** Called (after a short pause) with the search text, so a page that loads only recent rows can fetch older matches. */
+  onSearch?: (q: string) => void
 }) {
   const saved = useMemo(() => load(storageKey), [storageKey])
   const [q, setQ] = useState(saved.q ?? '')
@@ -66,6 +68,11 @@ export function DataTable<T>({ rows, columns, rowKey, onRowClick, storageKey, ti
 
   useEffect(() => { store(storageKey, { q, filters, sort, hidden, saved: views }) }, [q, filters, sort, hidden, views, storageKey])
   useEffect(() => { setPage(0) }, [q, filters, sort, rows.length])
+  useEffect(() => {
+    if (!onSearch) return
+    const t = setTimeout(() => onSearch(q.trim()), 300)
+    return () => clearTimeout(t)
+  }, [q]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setPanel(null) }
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setPanel(null) }

@@ -97,7 +97,7 @@ export default function Signup() {
             <h2>Online signup is paused</h2><p className="muted">Please <Link to="/#demo">request a demo</Link> and our team will set up your workspace.</p>
           </div>
         ) : (
-          <div className="split" style={{ gridTemplateColumns: 'minmax(0, 1.6fr) minmax(300px, 1fr)', alignItems: 'start' }}>
+          <div className="split" style={{ ['--cols' as string]: 'minmax(0, 1.6fr) minmax(min(300px, 100%), 1fr)', alignItems: 'start' }}>
             <form className="card" onSubmit={submit}>
               <div className="card-pad" style={{ borderBottom: '1px solid var(--border)' }}>
                 <h1 style={{ fontSize: 26 }}>Start your {trialDays}-day free trial</h1>

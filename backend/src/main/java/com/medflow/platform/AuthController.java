@@ -38,11 +38,7 @@ public class AuthController {
 
     @PostMapping("/login")
     public Map<String, Object> login(@RequestBody Login req) {
-        record Row(Long id, String email, String fullName, String role, String tenantId, String passwordHash,
-                   String tenantStatus, Long doctorId, boolean mustChangePassword) {}
-        Row u = db.sql("""
-                        select u.id, u.email, u.full_name, u.role, u.tenant_id, u.password_hash, t.status as tenant_status, u.doctor_id, u.must_change_password
-                        from app_user u join tenant t on t.id = u.tenant_id where lower(u.email) = ?""")
+        Row u = db.sql(ROW + " where lower(u.email) = ?")
                 .param(req.email() == null ? "" : req.email().trim().toLowerCase())
                 .query(Row.class).optional()
                 .filter(r -> req.password() != null && encoder.matches(req.password(), r.passwordHash()))
@@ -53,12 +49,71 @@ public class AuthController {
         if (license.isClient() && ("SUPER_ADMIN".equals(u.role()) || !Tenant.DEFAULT.equals(u.tenantId()))) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
         }
-        byte[] b = new byte[24];
-        RANDOM.nextBytes(b);
-        String token = HexFormat.of().formatHex(b);
+        // Two-step login: the password was right; now the authenticator code (or a backup code) is asked for.
+        if (u.mfaEnabled()) {
+            String mfaToken = randomHex(24);
+            db.sql("insert into one_time_code (purpose, user_id, code_hash, channel, expires_at) values ('MFA_LOGIN', ?, ?, 'APP', ?)")
+                    .params(u.id(), sha256(mfaToken), java.time.LocalDateTime.now().plusMinutes(5)).update();
+            return Map.of("mfaRequired", true, "mfaToken", mfaToken);
+        }
+        return session(u);
+    }
+
+    public record MfaLogin(String mfaToken, String code) {}
+
+    /** Second step: the 6-digit code from the authenticator app, or one of the one-time backup codes. */
+    @PostMapping("/login/mfa")
+    @org.springframework.transaction.annotation.Transactional
+    public Map<String, Object> loginMfa(@RequestBody MfaLogin req) {
+        var otp = db.sql("select id, user_id, attempts from one_time_code where purpose='MFA_LOGIN' and code_hash=? and used_at is null and expires_at > ?")
+                .params(sha256(req.mfaToken() == null ? "" : req.mfaToken()), java.time.LocalDateTime.now()).query().listOfRows().stream().findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "The sign-in took too long — enter your password again"));
+        long otpId = ((Number) otp.get("id")).longValue(), userId = ((Number) otp.get("user_id")).longValue();
+        if (((Number) otp.get("attempts")).intValue() >= 5) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Too many wrong codes — enter your password again");
+        db.sql("update one_time_code set attempts = attempts + 1 where id=?").param(otpId).update();
+        Row u = db.sql(ROW + " where u.id = ?").param(userId).query(Row.class).single();
+        String code = req.code() == null ? "" : req.code().replaceAll("[\s-]", "");
+        boolean ok = Totp.verify(u.mfaSecret(), code, System.currentTimeMillis());
+        if (!ok && u.mfaBackup() != null && code.length() == 8) {
+            // Backup codes are one-time: used ones are removed.
+            List<String> left = new java.util.ArrayList<>(List.of(u.mfaBackup().split(",")));
+            if (left.remove(sha256(code.toUpperCase()))) {
+                ok = true;
+                db.sql("update app_user set mfa_backup=? where id=?").params(String.join(",", left), userId).update();
+            }
+        }
+        if (!ok) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "That code is not right — check the time on your phone and try the newest code");
+        db.sql("update one_time_code set used_at = CURRENT_TIMESTAMP where id=?").param(otpId).update();
+        return session(u);
+    }
+
+    record Row(Long id, String email, String fullName, String role, String tenantId, String passwordHash,
+               String tenantStatus, Long doctorId, boolean mustChangePassword, boolean mfaEnabled, String mfaSecret, String mfaBackup) {}
+
+    static final String ROW = """
+            select u.id, u.email, u.full_name, u.role, u.tenant_id, u.password_hash, t.status as tenant_status, u.doctor_id, u.must_change_password,
+              u.mfa_enabled, u.mfa_secret, u.mfa_backup
+            from app_user u join tenant t on t.id = u.tenant_id""";
+
+    private Map<String, Object> session(Row u) {
+        String token = randomHex(24);
         db.sql("insert into auth_session (token, user_id) values (?, ?)").params(token, u.id()).update();
         return Map.of("token", token, "mustChangePassword", u.mustChangePassword(), "user", new User(u.id(), u.email(), u.fullName(),
                 u.role(), u.tenantId(), access.rolesOf(u.id(), u.role()), u.doctorId()));
+    }
+
+    static String randomHex(int bytes) {
+        byte[] b = new byte[bytes];
+        RANDOM.nextBytes(b);
+        return HexFormat.of().formatHex(b);
+    }
+
+    public static String sha256(String s) {
+        try {
+            return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(s.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @GetMapping("/me")

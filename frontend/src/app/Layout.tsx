@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
-  BarChart3, BedDouble, Bell, Bot, Building2, Database, HeartHandshake, Menu, ShieldCheck, UserCog, CalendarDays, ChevronsLeft, ClipboardList, FlaskConical, Globe, Languages, LayoutDashboard,
+  BarChart3, BedDouble, Bot, Building2, Database, HeartHandshake, Menu, ShieldCheck, UserCog, CalendarDays, ChevronsLeft, ClipboardList, FlaskConical, Globe, Languages, LayoutDashboard,
   FileBarChart, FileText, Gauge, History, KeyRound, LayoutGrid, LogOut, MessageCircle, Moon, Package, Pill, Receipt, Scissors, Search, Settings,
   ClipboardCheck, Contact, ShoppingCart, Stethoscope, Sun, Truck, Tv, Undo2, Users, Warehouse,
 } from 'lucide-react'
@@ -14,6 +14,9 @@ import { LanguagePicker } from './LanguagePicker'
 import { LicenseBanner } from './license'
 import { WhatsAppModal } from './whatsapp'
 import { ChangePasswordModal } from './password'
+import { NotificationBell } from './extras'
+import { TwoStepModal } from './twostep'
+import { InstallButton } from './pwa'
 
 /**
  * `perm` = permission module; `module` = workspace module switch (defaults to perm); `edit` = needs edit access;
@@ -95,6 +98,8 @@ export default function Layout() {
   const [branches, setBranches] = useState<Branch[]>([])
   const [wa, setWa] = useState(false)
   const [pwOpen, setPwOpen] = useState(false)
+  const [mfa, setMfa] = useState(false)
+  const [menu, setMenu] = useState(false)
   useEffect(() => { api.branches().then(setBranches).catch(() => {}) }, [])
   const dark = cfg['theme.mode'] === 'dark'
   const toggleMode = async () => {
@@ -111,6 +116,12 @@ export default function Layout() {
     const mod = i.module ?? i.perm
     return (mod === 'SET' || enabled(mod)) && can(i.perm, i.edit ? 'edit' : 'view')
   }
+  // A screen opened by link / typed address that this role (or edition) can't use: say so instead of loading it.
+  const screenItems = GROUPS.flatMap(g => g.items).filter(i => {
+    const base = i.to.split('?')[0]
+    return base !== '/app' && (location.pathname === base || location.pathname.startsWith(base + '/'))
+  })
+  const blocked = screenItems.length > 0 && !screenItems.some(i => visible({ ...i, edit: false }))
   // Pharmacy-only workspaces call patients "Customers".
   const label = (i: Item) => pharmacyOnly && i.to === '/app/patients' ? 'Customers' : t(i.label)
   // Menu items that open a tab of a page (…?tab=x) are highlighted only for that tab.
@@ -160,30 +171,53 @@ export default function Layout() {
           <button className="icon-btn mobile-menu-btn" onClick={() => setMobileOpen(true)} title="Menu"><Menu size={20} /></button>
           <button className="search-trigger" onClick={() => setPalette(true)}><Search size={16} /><span style={{ flex: 1 }}>{t('common.searchPatients').replace('(Ctrl+K)', '')}</span><span className="kbd hide-sm">Ctrl K</span></button>
           <div className="top-actions">
-            <div className="row hide-sm" style={{ gap: 6 }}>
+            <div className="row hide-sm hide-md" style={{ gap: 6 }}>
               <Building2 size={16} className="muted" />
               <select style={{ border: 0, background: 'transparent', fontWeight: 600, paddingLeft: 0 }}>
                 {branches.map(b => <option key={b.id}>{b.name}{b.city ? ` · ${b.city}` : ''}</option>)}
               </select>
             </div>
             <LanguagePicker />
-            <button className="icon-btn" title="Toggle dark mode" onClick={toggleMode}>{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
-            <button className="icon-btn" title="Notifications"><Bell size={18} /></button>
-            <div className="row" style={{ gap: 8 }}>
-              <div className="avatar">{initials(user?.fullName ?? '?')}</div>
-              <div style={{ lineHeight: 1.2 }}><div className="bold">{user?.fullName}</div>
+            <button className="icon-btn hide-sm hide-md" title="Toggle dark mode" onClick={toggleMode}>{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
+            <InstallButton />
+            <NotificationBell />
+            <div className="row" style={{ gap: 8, position: 'relative' }}>
+              <button className="avatar" style={{ border: 0, cursor: 'pointer' }} title="Account" aria-label="Account menu" aria-expanded={menu} onClick={() => setMenu(m => !m)}>{initials(user?.fullName ?? '?')}</button>
+              {menu && <>
+                <div style={{ position: 'fixed', inset: 0, zIndex: 59 }} onClick={() => setMenu(false)} />
+                <div className="card account-menu" role="menu" style={{ position: 'absolute', right: 0, top: 44, zIndex: 60, minWidth: 220, padding: 6, boxShadow: '0 10px 30px rgba(0,0,0,.15)' }}>
+                  <div style={{ padding: '6px 10px 8px', borderBottom: '1px solid var(--border)', marginBottom: 4 }}><b>{user?.fullName}</b><div className="small muted">{user?.email}</div>
+                    {(user?.roles?.length ?? 0) > 1 && <select className="role-switch" title="View as" aria-label="View as" value={viewAs} style={{ marginTop: 6, width: '100%' }}
+                      onChange={e => { setViewAs(e.target.value); setMenu(false) }}>
+                      {user!.roles.map(r => <option key={r} value={r}>View as {roleLabel(r)}</option>)}</select>}</div>
+                  {[
+                    { icon: <KeyRound size={16} />, label: 'Change password', run: () => setPwOpen(true) },
+                    { icon: <ShieldCheck size={16} />, label: 'Two-step login', run: () => setMfa(true) },
+                    { icon: dark ? <Sun size={16} /> : <Moon size={16} />, label: dark ? 'Light mode' : 'Dark mode', run: toggleMode },
+                    { icon: <LogOut size={16} />, label: t('common.signOut'), run: logout },
+                  ].map(x => <button key={x.label} role="menuitem" className="btn ghost" style={{ width: '100%', justifyContent: 'flex-start' }}
+                    onClick={() => { setMenu(false); x.run() }}>{x.icon} {x.label}</button>)}
+                </div></>}
+              <div className="hide-sm hide-md" style={{ lineHeight: 1.2 }}><div className="bold">{user?.fullName}</div>
                 {(user?.roles?.length ?? 0) > 1
                   ? <select className="role-switch" title="View as" value={viewAs} onChange={e => setViewAs(e.target.value)}>
                     {user!.roles.map(r => <option key={r} value={r}>View as {roleLabel(r)}</option>)}</select>
                   : <div className="small muted">{roleLabel(user?.role ?? '')}</div>}</div>
             </div>
             {enabled('WAP') && can('WAP', 'edit') && <button className="icon-btn" title="Send WhatsApp to any number" onClick={() => setWa(true)}><MessageCircle size={18} color="#25D366" /></button>}
-            <button className="icon-btn" title="Change password" onClick={() => setPwOpen(true)}><KeyRound size={18} /></button>
-            <button className="icon-btn" title={t('common.signOut')} onClick={logout}><LogOut size={18} /></button>
+            <button className="icon-btn hide-sm hide-md" title="Change password" onClick={() => setPwOpen(true)}><KeyRound size={18} /></button>
+            <button className="icon-btn hide-sm hide-md" title="Two-step login" onClick={() => setMfa(true)}><ShieldCheck size={18} /></button>
+            <button className="icon-btn hide-sm hide-md" title={t('common.signOut')} onClick={logout}><LogOut size={18} /></button>
           </div>
         </header>
         <LicenseBanner />
-        <main className="content"><Outlet /></main>
+        <main className="content">{blocked
+          ? <div className="card card-pad" style={{ maxWidth: 520, margin: '40px auto', textAlign: 'center' }}>
+            <ShieldCheck size={28} className="muted" /><h3 style={{ margin: '8px 0 4px' }}>No access to this screen</h3>
+            <div className="muted">Your role can't open this part of MedFlow. Ask your administrator if you need it.</div>
+            <NavLink to="/app" className="btn secondary" style={{ marginTop: 14 }}>Go to dashboard</NavLink></div>
+          : <Outlet />}</main>
+        {mfa && <TwoStepModal onClose={() => setMfa(false)} />}
         {wa && <WhatsAppModal onClose={() => setWa(false)} />}
         {pwOpen && <ChangePasswordModal onClose={() => setPwOpen(false)} onChanged={() => { setPwOpen(false); toast('Password changed') }} />}
       </div>

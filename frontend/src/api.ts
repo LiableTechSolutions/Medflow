@@ -73,9 +73,38 @@ export type WhatsAppMessage = {
 }
 export type RecoveryRequest = { installationId: string; requestCode: string; admins: { id: number; name: string; email: string }[] }
 
+export type Note = { key: string; kind: string; severity: 'info' | 'warn' | 'bad'; title: string; detail: string; link: string; read: boolean }
+export type AuditRow = {
+  id: number; at: string; user_email?: string; action: string; entity?: string; entity_id?: string; path: string; status: number
+  before_json?: string; after_json?: string; request?: string; ip?: string
+}
+export type FileAttachment = { id: number; entity: string; entityId: number; fileName: string; mimeType: string; sizeBytes: number; note?: string; uploadedBy?: string; at: string }
+export type MessagingSettings = Record<string, string | boolean>
+export type OutboxMessage = {
+  id: number; channel: 'EMAIL' | 'SMS'; recipient: string; subject?: string; body: string; attachment?: string; context?: string; status: string
+  error?: string; attempts: number; sent_by?: string; created_at: string; sent_at?: string
+}
+export type PaymentSettings = {
+  upiId: string; upiName: string; razorpayKeyId: string; razorpayBase: string; razorpayKeySecretSet: boolean; webhookSecretSet: boolean; webhookPath: string
+  razorpayKeySecret?: string; webhookSecret?: string
+}
+export type PaymentLink = { id: number; kind: string; ref_id: number; provider_id: string; short_url: string; amount: number; status: string; paid_at?: string; created_at?: string }
+export type ApiKeyRow = { id: number; name: string; prefix: string; scope: string; created_by?: string; created_at: string; last_used?: string; revoked_at?: string }
+export type WebhookInfo = {
+  events: string[]
+  endpoints: { id: number; url: string; events: string; secret: string; active: boolean; created_at: string }[]
+  deliveries: { id: number; endpoint_id: number; url: string; event: string; status: string; response_code?: number; error?: string; attempts: number; created_at: string; delivered_at?: string }[]
+  testStatus?: string
+}
+export type OnlineSettings = {
+  vendorUrl: string; currentVersion: string; canInstall: boolean; autoCheck: boolean; backupEnabled: boolean; backupPasswordSet: boolean
+  lastBackup?: string; lastBackupError?: string; latest?: { version: string; notes?: string; size_bytes?: number } | null; downloaded?: string
+}
+export type Release = { id: number; version: string; notes?: string; file_name: string; size_bytes: number; sha256: string; published: boolean; created_at: string }
+
 export type User = { id: number; email: string; fullName: string; role: string; tenantId: string; roles: string[]; doctorId?: number | null }
-export type UserRow = { id: number; email: string; fullName: string; role: string; roles: string[]; doctorId?: number | null; doctorName?: string | null }
-export type UserForm = { fullName?: string; email?: string; role: string; extraRoles: string[]; doctorId: number | null }
+export type UserRow = { id: number; email: string; fullName: string; role: string; roles: string[]; doctorId?: number | null; doctorName?: string | null; phone?: string | null; mfaEnabled?: boolean }
+export type UserForm = { fullName?: string; email?: string; role: string; extraRoles: string[]; doctorId: number | null; phone?: string | null }
 export type RoleInfo = { code: string; name: string; builtIn: boolean; users: number }
 export type Perm = { view: boolean; edit: boolean }
 export type Perms = Record<string, Perm>
@@ -328,7 +357,78 @@ export type OtDashboard = {
 }
 
 export const api = {
-  login: (email: string, password: string) => post<{ token: string; user: User; mustChangePassword?: boolean }>('/auth/login', { email, password }),
+  login: (email: string, password: string) => post<{ token?: string; user?: User; mustChangePassword?: boolean; mfaRequired?: boolean; mfaToken?: string }>('/auth/login', { email, password }),
+  loginMfa: (mfaToken: string, code: string) => post<{ token: string; user: User; mustChangePassword?: boolean }>('/auth/login/mfa', { mfaToken, code }),
+  forgot: (email: string) => post<{ message: string }>('/auth/forgot', { email }),
+  forgotReset: (email: string, code: string, newPassword: string) => post<{ ok: boolean }>('/auth/forgot/reset', { email, code, newPassword }),
+  mfaStatus: () => get<{ enabled: boolean; backupCodesLeft: number }>('/auth/mfa'),
+  mfaSetup: () => post<{ secret: string; uri: string }>('/auth/mfa/setup', {}),
+  mfaEnable: (code: string) => post<{ enabled: boolean; backupCodes: string[] }>('/auth/mfa/enable', { code }),
+  mfaDisable: (code: string) => post<{ enabled: boolean }>('/auth/mfa/disable', { code }),
+  notifications: () => get<{ unread: number; items: Note[] }>('/notifications'),
+  readNotes: (keys: string[]) => post<{ unread: number; items: Note[] }>('/notifications/read', keys),
+  audit: (q: { from: string; to: string; user?: string; entity?: string; q?: string }) =>
+    get<AuditRow[]>('/audit?' + new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString()),
+  attachments: (entity: string, entityId: number) => get<FileAttachment[]>(`/attachments?entity=${entity}&entityId=${entityId}`),
+  uploadAttachment: async (entity: string, entityId: number, file: File, note?: string) => {
+    const fd = new FormData(); fd.append('file', file)
+    const token = getToken()
+    const r = await fetch(`/api/v1/attachments?entity=${entity}&entityId=${entityId}${note ? '&note=' + encodeURIComponent(note) : ''}`,
+      { method: 'POST', body: fd, headers: token ? { Authorization: 'Bearer ' + token } : {} })
+    if (!r.ok) { let m = r.statusText; try { m = (await r.json()).message ?? m } catch { /* */ } throw new ApiError(r.status, m) }
+    return r.json() as Promise<FileAttachment[]>
+  },
+  deleteAttachment: (id: number) => req<{ ok: boolean }>(`/attachments/${id}`, { method: 'DELETE' }),
+  /** Opens / downloads a protected file (attachment or PDF) with the session token. */
+  openFile: async (path: string, download?: string) => {
+    const token = getToken()
+    const r = await fetch('/api/v1' + path, { headers: token ? { Authorization: 'Bearer ' + token } : {} })
+    if (!r.ok) { let m = r.statusText; try { m = (await r.json()).message ?? m } catch { /* */ } throw new ApiError(r.status, m) }
+    const url = URL.createObjectURL(await r.blob())
+    const a = document.createElement('a'); a.href = url
+    if (download) a.download = download; else a.target = '_blank'
+    document.body.appendChild(a); a.click(); a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 60000)
+  },
+  billLink: (pdfPath: string) => get<{ path: string }>(pdfPath + '/link'),
+  fileBase64: async (path: string) => {
+    const token = getToken()
+    const r = await fetch('/api/v1' + path, { headers: token ? { Authorization: 'Bearer ' + token } : {} })
+    if (!r.ok) throw new ApiError(r.status, 'Could not make the PDF')
+    const b = new Uint8Array(await r.arrayBuffer())
+    let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000))
+    return btoa(bin)
+  },
+  messagingSettings: () => get<MessagingSettings>('/messaging/settings'),
+  saveMessaging: (v: Record<string, string>) => put<MessagingSettings>('/messaging/settings', v),
+  testMessaging: (channel: string, to: string) => post<{ status: string; error?: string }>('/messaging/test', { channel, to }),
+  sendMessage: (m: { channel: 'EMAIL' | 'SMS'; to: string; subject?: string; body: string; attach?: string; attachId?: number; context?: string }) =>
+    post<{ id: number; status: string; error?: string }>('/messaging/send', m),
+  outbox: () => get<OutboxMessage[]>('/messaging/messages'),
+  retryMessage: (id: number) => post<{ status: string }>(`/messaging/messages/${id}/retry`, {}),
+  paymentSettings: () => get<PaymentSettings>('/payments/settings'),
+  savePayments: (v: Partial<PaymentSettings>) => put<PaymentSettings>('/payments/settings', v),
+  paymentLinks: (kind: string, refId: number) => get<PaymentLink[]>(`/payments/links?kind=${kind}&refId=${refId}`),
+  createPaymentLink: (kind: string, refId: number) => post<PaymentLink>('/payments/links', { kind, refId }),
+  refreshPaymentLink: (id: number) => post<PaymentLink>(`/payments/links/${id}/refresh`, {}),
+  apiKeys: () => get<ApiKeyRow[]>('/developer/keys'),
+  createApiKey: (name: string, scope: string) => post<{ key: string; keys: ApiKeyRow[] }>('/developer/keys', { name, scope }),
+  revokeApiKey: (id: number) => req<ApiKeyRow[]>(`/developer/keys/${id}`, { method: 'DELETE' }),
+  webhooks: () => get<WebhookInfo>('/developer/webhooks'),
+  addWebhook: (url: string, events: string[]) => post<WebhookInfo>('/developer/webhooks', { url, events }),
+  updateWebhook: (id: number, url: string, events: string[], active: boolean) => put<WebhookInfo>(`/developer/webhooks/${id}`, { url, events, active }),
+  deleteWebhook: (id: number) => req<WebhookInfo>(`/developer/webhooks/${id}`, { method: 'DELETE' }),
+  testWebhook: (id: number) => post<WebhookInfo>(`/developer/webhooks/${id}/test`, {}),
+  online: {
+    settings: () => get<OnlineSettings>('/online/settings'),
+    save: (v: Partial<OnlineSettings> & { backupPassword?: string }) => put<OnlineSettings>('/online/settings', v),
+    check: () => post<{ current: string; latest: string; notes: string; available: boolean }>('/online/updates/check', {}),
+    download: () => post<{ downloaded: string; canInstall: boolean }>('/online/updates/download', {}),
+    install: () => post<{ restarting: boolean; version: string }>('/online/updates/install', {}),
+    backupNow: () => post<{ ok: boolean; size: number }>('/online/backup/now', {}),
+    backups: () => get<{ id: number; installation_id: string; file_name: string; size_bytes: number; created_at: string }[]>('/online/backup/list'),
+    restore: (id: number, password: string) => post<{ ok: boolean; message: string }>(`/online/backup/restore/${id}`, { password }),
+  },
   changePassword: (currentPassword: string, newPassword: string) => post<{ ok: boolean }>('/auth/password', { currentPassword, newPassword }),
   resetUserPassword: (id: number) => post<{ email: string; tempPassword: string }>(`/users/${id}/reset-password`),
   securityEvents: () => get<{ event: string; user_email?: string; detail?: string; by_user?: string; created_at: string }[]>('/security-events'),
@@ -596,6 +696,15 @@ export const api = {
     setup: (f: SetupInput) => post<LicenseState>('/public/setup', f),
   },
   platform: {
+    releases: () => get<Release[]>('/platform/releases'),
+    uploadRelease: async (version: string, notes: string, file: File) => {
+      const fd = new FormData(); fd.append('file', file); fd.append('version', version); fd.append('notes', notes)
+      const token = getToken()
+      const r = await fetch('/api/v1/platform/releases', { method: 'POST', body: fd, headers: token ? { Authorization: 'Bearer ' + token } : {} })
+      if (!r.ok) { let m = r.statusText; try { m = (await r.json()).message ?? m } catch { /* */ } throw new ApiError(r.status, m) }
+      return r.json() as Promise<Release[]>
+    },
+    publishRelease: (id: number, published: boolean) => put<Release[]>(`/platform/releases/${id}`, { published }),
     licenses: () => get<{ licenses: IssuedLicense[]; signingKeyReady: boolean; editions: Record<string, string[]> }>('/platform/licenses'),
     issueLicense: (f: IssueLicenseInput) => post<IssuedLicense>('/platform/licenses', f),
     recoveryKey: (installationId: string, requestCode: string, note?: string) =>

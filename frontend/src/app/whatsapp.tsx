@@ -3,6 +3,8 @@ import { ExternalLink, MessageCircle, Send } from 'lucide-react'
 import { api, WhatsAppSendInput } from '../api'
 import { Cfg, useApp } from './context'
 import { Modal } from './ui'
+import { CLIENT } from '../edition'
+import { PhoneInput } from './phone'
 
 /**
  * Send a WhatsApp message to any number, saved as a patient or not.
@@ -34,6 +36,8 @@ export function fillTemplate(tpl: string, vars: Record<string, string | number |
 /** International digits for wa.me links (same rule as the server). */
 export function waNumber(phone: string, countryCode = '91') {
   let d = phone.replace(/\D/g, '')
+  // "+<code><number>" (foreign numbers are stored like this) already has its country code.
+  if (phone.trim().startsWith('+')) return d.length >= 8 && d.length <= 15 ? d : null
   if (d.startsWith('00')) d = d.slice(2)
   if (d.length === 11 && d.startsWith('0')) d = d.slice(1)
   if (d.length === 10) d = countryCode + d
@@ -50,8 +54,11 @@ export function waLink(cfg: Cfg, number: string, text: string) {
 }
 
 /** text: a ready message (overrides the template). */
-export function WhatsAppModal({ phone, patientId, context = 'general', vars = {}, text: preset, onClose }: {
-  phone?: string | null; patientId?: number | null; context?: WaContext; vars?: Record<string, string | number | undefined | null>; text?: string; onClose: () => void
+export function WhatsAppModal({ phone, patientId, context = 'general', vars = {}, text: preset, attachPdf, onClose }: {
+  phone?: string | null; patientId?: number | null; context?: WaContext; vars?: Record<string, string | number | undefined | null>; text?: string
+  /** The bill: its PDF goes with the message, and (online) a link to view the bill and pay by UPI is added to the text. */
+  attachPdf?: { path: string; fileName: string }
+  onClose: () => void
 }) {
   const { cfg, toast } = useApp()
   const mode = cfg['whatsapp.mode'] === 'EVOLUTION' ? 'EVOLUTION' : 'LINK'
@@ -62,6 +69,16 @@ export function WhatsAppModal({ phone, patientId, context = 'general', vars = {}
   const [text, setText] = useState(preset ?? fillTemplate(waTemplate(cfg, context), allVars))
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<{ error: string; link: string } | null>(null)
+  const [withPdf, setWithPdf] = useState(!!attachPdf)
+  // Online: a secure link where the customer sees the bill, pays the amount due with any UPI app or downloads the PDF.
+  // (An installed copy's address can't be opened from the customer's phone, so there the PDF is sent / saved instead.)
+  useEffect(() => {
+    if (!attachPdf || CLIENT) return
+    api.billLink(attachPdf.path).then(r => {
+      const url = window.location.origin + r.path
+      setText(t => t.includes(url) ? t : `${t.trimEnd()}\n\nView your bill & pay by UPI: ${url}`)
+    }).catch(() => {})
+  }, [attachPdf?.path])
   useEffect(() => {
     if (!phone && patientId) api.patient(patientId).then(p => { if (p.phone) setTo(p.phone) }).catch(() => {})
   }, [phone, patientId])
@@ -76,13 +93,19 @@ export function WhatsAppModal({ phone, patientId, context = 'general', vars = {}
       // Open first (a click is needed for the browser to allow the new tab), then record it.
       window.open(waLink(cfg, number, text), '_blank', 'noopener')
       api.whatsapp.send(msg).catch(() => {})
-      toast('WhatsApp opened — press Send there')
+      if (attachPdf && withPdf) {
+        // WhatsApp links can't carry files: save the printed bill so it can be dropped into the chat.
+        api.openFile(attachPdf.path, attachPdf.fileName).catch(() => {})
+        toast('WhatsApp opened — the bill PDF is saved in Downloads: drag it into the chat, then press Send')
+      } else toast('WhatsApp opened — press Send there')
       onClose()
       return
     }
     setBusy(true)
     try {
-      const r = await api.whatsapp.send(msg)
+      const attachment = mode === 'EVOLUTION' && attachPdf && withPdf
+        ? { fileName: attachPdf.fileName, mimeType: 'application/pdf', base64: await api.fileBase64(attachPdf.path) } : undefined
+      const r = await api.whatsapp.send({ ...msg, attachment })
       if (r.status === 'SENT') { toast('WhatsApp message sent'); onClose() }
       else if (r.status === 'QUEUED') { toast('No connection right now — the message will be sent automatically'); onClose() }
       else setFailed({ error: r.error ?? 'Not sent', link: r.link })
@@ -97,13 +120,15 @@ export function WhatsAppModal({ phone, patientId, context = 'general', vars = {}
           <Send size={15} /> {busy ? 'Sending…' : mode === 'LINK' ? 'Open in WhatsApp' : 'Send'}</button></>}>
       <div className="stack" style={{ gap: 12 }}>
         <label className="field">Mobile number <span className="small muted">(any number — it doesn't need to be saved)</span>
-          <input value={to} onChange={e => setTo(e.target.value)} inputMode="tel" placeholder="98765 43210" data-no-translate autoFocus={!phone} /></label>
+          <PhoneInput value={to} onChange={setTo} autoFocus={!phone} /></label>
         {to && !number && <div className="small" style={{ color: 'var(--bad)' }}>Enter a valid mobile number</div>}
         <label className="field">Message type
           <select value={kind} onChange={e => pick(e.target.value as WaContext)}>
             {(Object.keys(WA_TEMPLATES) as WaContext[]).map(k => <option key={k} value={k}>{WA_TEMPLATES[k].label}</option>)}
           </select></label>
         <label className="field">Message<textarea rows={6} value={text} onChange={e => setText(e.target.value)} data-no-translate /></label>
+        {attachPdf && <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={withPdf} onChange={e => setWithPdf(e.target.checked)} />
+          {mode === 'EVOLUTION' ? 'Attach the printed bill (PDF, with UPI QR to pay)' : 'Save the printed bill (PDF, with UPI QR) to attach in WhatsApp'}</label>}
         {failed && <div className="alert bad" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
           <div>Not sent: {failed.error}</div>
           <div><button className="btn sm secondary" onClick={() => { window.open(failed.link, '_blank', 'noopener'); onClose() }}><ExternalLink size={14} /> Send by WhatsApp link instead</button></div>
@@ -116,6 +141,7 @@ export function WhatsAppModal({ phone, patientId, context = 'general', vars = {}
 /** A green WhatsApp button that opens the send dialog. */
 export function WhatsAppButton({ label = 'WhatsApp', small, ...props }: {
   label?: string; small?: boolean; phone?: string | null; patientId?: number | null; context?: WaContext; vars?: Record<string, string | number | undefined | null>
+  attachPdf?: { path: string; fileName: string }
 }) {
   const [open, setOpen] = useState(false)
   const { enabled, can } = useApp()

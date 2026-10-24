@@ -112,7 +112,7 @@ export function LicensePanel() {
   const ok = license.writeAllowed
   const row = (k: string, v: ReactNode) => <div className="row" style={{ justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--border)' }}><span className="muted">{k}</span><b>{v}</b></div>
   return (
-    <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
+    <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: 16 }}>
       <div className="card" style={{ padding: 20 }}>
         <div className="row" style={{ gap: 10, marginBottom: 10 }}>
           {ok ? <ShieldCheck size={22} color="var(--ok)" /> : <ShieldAlert size={22} color="var(--bad)" />}

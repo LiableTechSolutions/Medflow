@@ -206,7 +206,8 @@
   .lp-mock-body { grid-template-columns: 1fr; }
   .lp-mock-side { display: none; }
   .lp-kpis { grid-template-columns: repeat(2, 1fr); }
-  .lp-mock-row, .lp-seg, .lp-split, .lp-demo { grid-template-columns: 1fr; }
+  .lp-mock-row, .lp-seg, .lp-split, .lp-demo { grid-template-columns: minmax(0, 1fr); }
+  .lp-seg { padding: 22px; gap: 24px; }
   .lp-seg, .lp-demo { padding: 28px; }
   .lp-mods, .lp-prices { grid-template-columns: repeat(2, 1fr); }
   .lp-steps, .lp-sec { grid-template-columns: 1fr; }

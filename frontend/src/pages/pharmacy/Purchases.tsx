@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { FileUp, Plus, Trash2 } from 'lucide-react'
+import { Attachments } from '../../app/extras'
 import { api, BillLine, PurchaseBill, PurchaseOrder, StockItem, Supplier } from '../../api'
 import { useApp } from '../../app/context'
 import { DataTable } from '../../app/DataTable'
@@ -56,6 +57,7 @@ function SupplierBills() {
               <td className="right mono">{money(i.mrp)}</td><td className="right">{i.gstPct}%</td><td className="right mono">{money(i.amount)}</td></tr>)}</tbody>
           </table>
           <div className="row" style={{ justifyContent: 'flex-end', gap: 18, marginTop: 10 }}><span>Taxable {money(view.taxable)}</span><span>GST {money(view.tax)}</span><b>Total {money(view.total)}</b><span>Paid {money(view.paid)}</span></div>
+          <Attachments entity="purchase_bill" entityId={view.id} title="Scanned supplier bill" />
         </Modal>
       )}
     </>
@@ -139,7 +141,7 @@ export function BillEntry({ onClose, onSaved, po }: { onClose: () => void; onSav
       footer={<><span className="small muted" style={{ marginRight: 'auto' }}>Taxable {money(totals.taxable)} · GST {money(totals.tax)} · <b>Total {money(totals.total)}</b></span>
         <button className="btn secondary" onClick={onClose}>Cancel</button><button className="btn" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save & add to stock'}</button></>}>
       <datalist id="med-names">{meds.map(m => <option key={m.sku} value={m.name} />)}</datalist>
-      <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
+      <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))' }}>
         <label className="field">Supplier<select value={h.supplierId} onChange={e => setH({ ...h, supplierId: Number(e.target.value) })}>{sups.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         <label className="field">Supplier bill no.<input value={h.billNo} onChange={e => setH({ ...h, billNo: e.target.value })} autoFocus /></label>
         <label className="field">Bill date<input type="date" value={h.billDate} onChange={e => setH({ ...h, billDate: e.target.value })} /></label>
@@ -175,7 +177,7 @@ export function BillEntry({ onClose, onSaved, po }: { onClose: () => void; onSav
         <label className="btn sm secondary" style={{ cursor: 'pointer' }}><FileUp size={14} /> Import CSV<input type="file" accept=".csv,text/csv" hidden onChange={e => e.target.files?.[0] && importCsv(e.target.files[0])} /></label>
         <span className="small muted">CSV header: name, batch, expiry, packs, free, pack size, rate, mrp, gst, discount, hsn</span>
       </div>
-      <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', marginTop: 10 }}>
+      <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))', marginTop: 10 }}>
         <label className="field">Bill discount ₹<input type="number" min={0} value={h.discount} onChange={e => setH({ ...h, discount: Math.max(0, Number(e.target.value) || 0) })} /></label>
         <label className="field">Paid now ₹<input type="number" min={0} value={h.paidNow} onChange={e => setH({ ...h, paidNow: Math.max(0, Number(e.target.value) || 0) })} /></label>
         <label className="field">Paid by<select value={h.payMethod} onChange={e => setH({ ...h, payMethod: e.target.value })}>{['BANK', 'CASH', 'UPI', 'CHEQUE'].map(m => <option key={m}>{m}</option>)}</select></label>

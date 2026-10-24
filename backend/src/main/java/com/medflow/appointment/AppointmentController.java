@@ -33,6 +33,10 @@ public class AppointmentController {
     private final PatientController patients;
     private final FieldRules fields;
 
+    /** Webhook events for the public API. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.medflow.webhooks.WebhookService webhooks;
+
     public AppointmentController(JdbcClient db, QueueController queues, PatientController patients, FieldRules fields) {
         this.db = db;
         this.queues = queues;
@@ -133,7 +137,10 @@ public class AppointmentController {
                         blank(a.reason()), name, phone, gender, age, email).update();
         long id = db.sql("select max(id) from appointment where tenant_id=?").param(Tenant.id())
                 .query(Long.class).single();
-        return get(id);
+        Appointment booked = get(id);
+        webhooks.publish(Tenant.id(), "appointment.booked", com.medflow.webhooks.WebhookService.data("id", booked.id(), "name", booked.patientName(), "date", String.valueOf(booked.apptDate()),
+                "time", String.valueOf(booked.startTime()), "doctor", booked.doctorName(), "source", String.valueOf(booked.source())));
+        return booked;
     }
 
     /** Patients that may be this booking's person: everyone on the same mobile, plus same-name patients. */

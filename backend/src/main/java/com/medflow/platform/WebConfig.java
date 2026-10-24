@@ -35,7 +35,7 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry r) {
         r.addInterceptor(auth).addPathPatterns("/api/v1/**")
-                .excludePathPatterns("/api/v1/auth/login", "/api/v1/public/**");
+                .excludePathPatterns("/api/v1/auth/login", "/api/v1/auth/login/mfa", "/api/v1/auth/forgot", "/api/v1/auth/forgot/reset", "/api/v1/public/**");
         r.addInterceptor(publicTenant).addPathPatterns("/api/v1/public/**");
         r.addInterceptor(license).addPathPatterns("/api/v1/**")
                 .excludePathPatterns("/api/v1/auth/**", "/api/v1/public/license/**", "/api/v1/public/setup", "/api/v1/public/recovery/**");

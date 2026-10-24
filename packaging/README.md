@@ -112,9 +112,23 @@ start, and only pharmacy reports (23, each downloadable as Excel / CSV or printe
 GST, batches and expiry, supplier bills, returns, credit customers, stock counts and the Schedule H1 register all work
 fully offline.
 
+## Updates and cloud backup (online services)
+
+When the PC has internet the installed app can use the MedFlow server (Settings → License → Updates & cloud backup;
+enter the server address once):
+
+- **Updates.** Publish a build in the Control Center → **App releases** (upload `MedFlow-x.y.z-windows.zip`; it is signed
+  with the licence key on upload). Installed copies check every 6 hours (or "Check now"), download, verify the signature
+  and SHA-256, and install on request: MedFlow closes, the app folder is replaced, and it opens again. Data is not touched.
+- **Cloud backup.** Set a backup password and switch on daily backup. The database is encrypted on the PC (AES-256-GCM,
+  key from the password) and uploaded with the licence key as proof; the server keeps the last 14 per licence and cannot
+  read them. **Restore** downloads a backup, checks the password and replaces the database at the next start (the old
+  database is kept beside it as a safety copy). A new PC with a key for the same customer can restore too.
+
+Without internet everything else keeps working; backups and update checks simply wait.
+
 ## Next phases
 
-- **Phase 2 (online):** when the PC has internet, the app checks in with the portal — automatic renewals, revoking a key,
-  update notices. Offline keys keep working.
-- **Phase 3 (cloud sync):** the installed copy syncs its data to the hospital's cloud workspace (backup, multi-branch,
-  mobile access), with offline-first conflict handling.
+- **Online licence check-in:** automatic renewals and revoking keys while online. Offline keys keep working.
+- **Two-way cloud sync:** live sync with the hospital's cloud workspace (multi-branch, mobile access) with offline-first
+  conflict handling. Cloud backup / restore (above) is the first step.

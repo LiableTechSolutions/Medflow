@@ -31,9 +31,9 @@ public class UserAdminController {
     }
 
     /** role = primary role; extraRoles = any additional roles; doctorId = linked doctor profile (optional). */
-    public record UserForm(String fullName, String email, String role, List<String> extraRoles, Long doctorId) {}
+    public record UserForm(String fullName, String email, String role, List<String> extraRoles, Long doctorId, String phone) {}
 
-    public record UserRow(Long id, String email, String fullName, String role, List<String> roles, Long doctorId, String doctorName) {}
+    public record UserRow(Long id, String email, String fullName, String role, List<String> roles, Long doctorId, String doctorName, String phone, boolean mfaEnabled) {}
 
     /** The signed-in user's own permissions, used by the UI to show or hide screens. */
     @GetMapping("/auth/permissions")
@@ -43,13 +43,13 @@ public class UserAdminController {
 
     @GetMapping("/users")
     public List<UserRow> users() {
-        record Base(Long id, String email, String fullName, String role, Long doctorId, String doctorName) {}
+        record Base(Long id, String email, String fullName, String role, Long doctorId, String doctorName, String phone, boolean mfaEnabled) {}
         return db.sql("""
-                        select u.id, u.email, u.full_name, u.role, u.doctor_id, d.full_name as doctor_name
+                        select u.id, u.email, u.full_name, u.role, u.doctor_id, d.full_name as doctor_name, u.phone, u.mfa_enabled
                         from app_user u left join doctor d on d.id = u.doctor_id
                         where u.tenant_id=? order by u.id""")
                 .param(Tenant.id()).query(Base.class).list().stream()
-                .map(b -> new UserRow(b.id(), b.email(), b.fullName(), b.role(), access.rolesOf(b.id(), b.role()), b.doctorId(), b.doctorName()))
+                .map(b -> new UserRow(b.id(), b.email(), b.fullName(), b.role(), access.rolesOf(b.id(), b.role()), b.doctorId(), b.doctorName(), b.phone(), b.mfaEnabled()))
                 .toList();
     }
 
@@ -68,8 +68,8 @@ public class UserAdminController {
         }
         license.checkSeatAvailable();
         String password = tempPassword();
-        db.sql("insert into app_user (tenant_id, email, full_name, role, password_hash, doctor_id, must_change_password) values (?,?,?,?,?,?,true)")
-                .params(Tenant.id(), email, u.fullName().trim(), role, new BCryptPasswordEncoder().encode(password), doctorId).update();
+        db.sql("insert into app_user (tenant_id, email, full_name, role, password_hash, doctor_id, must_change_password, phone) values (?,?,?,?,?,?,true,?)")
+                .params(Tenant.id(), email, u.fullName().trim(), role, new BCryptPasswordEncoder().encode(password), doctorId, com.medflow.patient.Phones.normalize(u.phone())).update();
         long id = db.sql("select id from app_user where lower(email)=?").param(email).query(Long.class).single();
         license.invalidate();
         saveExtras(id, extras);
@@ -100,6 +100,8 @@ public class UserAdminController {
                 ? db.sql("select doctor_id from app_user where id=?").param(id).query(Long.class).optional().orElse(null)
                 : validDoctor(body.doctorId(), id);
         db.sql("update app_user set role=?, doctor_id=? where id=? and tenant_id=?").params(role, doctorId, id, Tenant.id()).update();
+        // Mobile number (for SMS sign-in / reset codes); an older client that doesn't send it keeps the existing one.
+        if (body.phone() != null) db.sql("update app_user set phone=? where id=? and tenant_id=?").params(com.medflow.patient.Phones.normalize(body.phone()), id, Tenant.id()).update();
         saveExtras(id, extras);
         return users();
     }

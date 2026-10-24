@@ -9,6 +9,7 @@ import { BookModal } from './Appointments'
 import { FamilyCard } from './FamilyCard'
 import { RELATIONS } from '../app/patientForms'
 import { WhatsAppButton } from '../app/whatsapp'
+import { Attachments } from '../app/extras'
 
 export default function PatientDetail() {
   const id = Number(useParams().id)
@@ -70,7 +71,7 @@ export default function PatientDetail() {
       <div className="split">
         <div className="card">
           <div className="tabs" style={{ padding: '0 12px', marginBottom: 0 }}>
-            {[['timeline', 'Timeline'], ['visits', `Consultations (${encounters.length})`], ['labs', `Lab (${labs.length})`], ['bills', `Bills (${invoices.length})`]].map(([k, l]) =>
+            {[['timeline', 'Timeline'], ['visits', `Consultations (${encounters.length})`], ['labs', `Lab (${labs.length})`], ['bills', `Bills (${invoices.length})`], ['files', 'Files']].map(([k, l]) =>
               <button key={k} className={'tab' + (tab === k ? ' active' : '')} onClick={() => setTab(k)}>{l}</button>)}
           </div>
           <div className="card-pad">
@@ -104,6 +105,7 @@ export default function PatientDetail() {
               <table className="tbl"><thead><tr><th>Invoice</th><th>Date</th><th className="right">Total</th><th className="right">Paid</th><th>Status</th></tr></thead>
                 <tbody>{invoices.map(i => <tr key={i.id} className="click" onClick={() => nav('/app/billing?invoice=' + i.id)}><td className="mono bold">{i.invoiceNo}</td><td>{fmtDate(i.invoiceDate)}</td><td className="right mono">{money(i.total)}</td><td className="right mono">{money(i.paid)}</td><td><Status s={i.status} /></td></tr>)}</tbody></table>
             ) : <Empty text="No bills." />)}
+            {tab === 'files' && <Attachments entity="patient" entityId={id} title="Reports, scans & documents" />}
           </div>
         </div>
         <div className="stack">

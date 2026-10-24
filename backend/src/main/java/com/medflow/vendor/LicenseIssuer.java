@@ -103,7 +103,7 @@ public class LicenseIssuer {
         return Map.of("key", key, "rid", rid, "customer", customer == null ? "" : customer, "validHours", 24);
     }
 
-    private PrivateKey privateKey() {
+    PrivateKey privateKey() {
         try {
             return LicenseToken.privateKey(Files.readString(keyFile));
         } catch (java.io.IOException e) {

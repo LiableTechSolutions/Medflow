@@ -12,3 +12,14 @@ vendor-keys/
 backend/target-client/
 frontend/dist-client/
 dist/
+
+# Not part of the code repository: marketing, business data, runtime data, local tool settings
+marketing/
+video/
+outputs/
+*.xlsx
+~$*
+backend/releases/
+backend/cloud-backups/
+backend/data-*/
+.claude/

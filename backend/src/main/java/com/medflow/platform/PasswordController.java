@@ -58,8 +58,10 @@ public class PasswordController {
                 .query(String.class).optional().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         String temp = tempPassword();
         setPassword(db, id, temp, true);
+        // A lost phone is a common reason: the reset also switches off two-step login, which they can set up again.
+        db.sql("update app_user set mfa_enabled=false, mfa_secret=null, mfa_backup=null where id=?").param(id).update();
         db.sql("delete from auth_session where user_id=?").param(id).update();
-        event(db, Tenant.id(), "PASSWORD_RESET", email, "Reset by an administrator", me.email());
+        event(db, Tenant.id(), "PASSWORD_RESET", email, "Reset by an administrator (two-step login switched off)", me.email());
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("email", email);
         out.put("tempPassword", temp);

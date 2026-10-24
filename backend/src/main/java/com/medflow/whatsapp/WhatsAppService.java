@@ -52,10 +52,7 @@ public class WhatsAppService {
 
     /** Digits with country code: "98765 43210" → "919876543210" (country code from settings, default India 91). */
     String number(String tenant, String phone) {
-        String d = phone == null ? "" : phone.replaceAll("\\D", "");
-        if (d.startsWith("00")) d = d.substring(2);
-        if (d.length() == 11 && d.startsWith("0")) d = d.substring(1);
-        if (d.length() == 10) d = cfg(tenant, "tenant", "whatsapp.countryCode", "91") + d;
+        String d = com.medflow.patient.Phones.international(phone, cfg(tenant, "tenant", "whatsapp.countryCode", "91"));
         if (d.length() < 11 || d.length() > 15) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a valid mobile number");
         return d;
     }

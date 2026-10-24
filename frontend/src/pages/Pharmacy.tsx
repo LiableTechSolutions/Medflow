@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { AlertTriangle, CalendarClock, ClipboardList, IndianRupee, Package, Printer, RotateCcw, ShoppingCart } from 'lucide-react'
+import { AlertTriangle, CalendarClock, ClipboardList, Download, IndianRupee, Package, Printer, RotateCcw, ShoppingCart } from 'lucide-react'
 import { DataTable } from '../app/DataTable'
 import { PharmacyOrders } from './PharmacyOps'
 import PharmacyBilling from './pharmacy/PharmacyBilling'
@@ -125,6 +125,7 @@ function Sales({ onReturn }: { onReturn: (saleNo: string) => void }) {
         { key: 'doctorName', label: 'Doctor', hidden: true },
         { key: 'print', label: '', filterable: false, value: () => '', render: s => <div className="row" style={{ gap: 2, justifyContent: 'flex-end' }}>
           {can('PHM', 'edit') && s.status !== 'RETURNED' && <button className="icon-btn" title="Return" onClick={e => { e.stopPropagation(); onReturn(s.saleNo) }}><RotateCcw size={15} /></button>}
+          <button className="icon-btn" title="Download PDF" onClick={e => { e.stopPropagation(); api.openFile(`/pdf/pharmacy-sale/${s.id}`, `${s.saleNo}.pdf`) }}><Download size={15} /></button>
           <button className="icon-btn" title="Reprint" onClick={e => { e.stopPropagation(); print.pharmacy(cfg, s) }}><Printer size={15} /></button></div> },
       ]} />
   )

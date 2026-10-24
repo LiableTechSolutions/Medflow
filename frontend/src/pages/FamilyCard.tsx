@@ -5,6 +5,7 @@ import { api, FamilyView, Patient } from '../api'
 import { useApp } from '../app/context'
 import { PatientForm, RELATIONS } from '../app/patientForms'
 import { age, fmtDate, initials, Modal, PatientPicker } from '../app/ui'
+import { PhoneInput } from '../app/phone'
 
 type Dialog = 'phone' | 'separate' | 'add' | 'link' | null
 
@@ -111,7 +112,7 @@ function PhoneDialog({ p, sharing, onClose, onSave }: {
     <Modal title={p.phone ? 'Change mobile number' : 'Add mobile number'} onClose={onClose}
       footer={<><button className="btn secondary" onClick={onClose}>Cancel</button><button className="btn" onClick={() => onSave(phone, scope, note)}>Save</button></>}>
       <div className="form-grid">
-        <label className="field full">New mobile number<input autoFocus inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} /></label>
+        <label className="field full">New mobile number<PhoneInput autoFocus value={phone} onChange={setPhone} /></label>
         {sharing.length > 0 && (
           <div className="field full">Apply to
             <label className="row" style={{ gap: 6, marginTop: 6 }}><input type="radio" checked={scope === 'ONE'} onChange={() => setScope('ONE')} /> Only {p.fullName}</label>
@@ -136,7 +137,7 @@ function SeparateDialog({ p, onClose, onSave }: { p: Patient; onClose: () => voi
       <div className="stack">
         <div className="small muted">{p.fullName} keeps all their records (visits, bills, reports). Only the family link changes.</div>
         <label className="row" style={{ gap: 6 }}><input type="radio" checked={opt === 'own'} onChange={() => setOpt('own')} /> Give them their own mobile number</label>
-        {opt === 'own' && <input autoFocus inputMode="tel" placeholder="Their own mobile" value={phone} onChange={e => setPhone(e.target.value)} />}
+        {opt === 'own' && <PhoneInput autoFocus placeholder="Their own mobile" value={phone} onChange={setPhone} />}
         <label className="row" style={{ gap: 6 }}><input type="radio" checked={opt === 'keep'} onChange={() => setOpt('keep')} /> Keep the current number {p.phone ? `(${p.phone})` : ''}</label>
         <label className="row" style={{ gap: 6 }}><input type="radio" checked={opt === 'none'} onChange={() => setOpt('none')} /> No mobile number</label>
         <label className="field"><span>Reason <span className="small muted">(optional)</span></span><input value={note} placeholder="e.g. Moved out, now an adult" onChange={e => setNote(e.target.value)} /></label>

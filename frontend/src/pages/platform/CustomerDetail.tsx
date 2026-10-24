@@ -73,7 +73,7 @@ export default function CustomerDetail() {
         <div className="stack">
           <div className="card">
             <div className="card-head"><h3>Subscription</h3><button className="btn sm" onClick={() => save()}><Save size={14} /> Save</button></div>
-            <div className="card-pad split" style={{ gridTemplateColumns: 'minmax(0, 1.5fr) minmax(220px, 1fr)' }}>
+            <div className="card-pad split" style={{ gridTemplateColumns: 'minmax(0, 1.5fr) minmax(min(220px, 100%), 1fr)' }}>
               <div className="form-grid">
                 <label className="field">Organisation name<input value={f.name ?? ''} onChange={e => setF({ ...f, name: e.target.value })} /></label>
                 <label className="field">Contact email<input value={f.contactEmail ?? ''} onChange={e => setF({ ...f, contactEmail: e.target.value })} /></label>

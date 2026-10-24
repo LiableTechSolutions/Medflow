@@ -1,0 +1,21 @@
+{
+  "name": "MedFlow",
+  "short_name": "MedFlow",
+  "description": "Hospital, clinic and pharmacy management",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#0f766e",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Appointments", "url": "/app/appointments" },
+    { "name": "Pharmacy billing", "url": "/app/pharmacy?tab=billing" },
+    { "name": "Patients", "url": "/app/patients" }
+  ]
+}

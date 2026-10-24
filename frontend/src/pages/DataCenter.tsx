@@ -92,7 +92,7 @@ export default function DataCenter() {
   return (
     <>
       <PageHead title="Import & export" sub="Move patients, price lists, lab catalog, inventory, suppliers and OT procedures in and out — from Excel, CSV or another system" />
-      <div className="builder" style={{ gridTemplateColumns: '300px 1fr' }}>
+      <div className="builder" style={{ ['--cols' as string]: '300px minmax(0, 1fr)' }}>
         <div className="stack" style={{ gap: 10 }}>
           {entities.map(e => (
             <button key={e.key} className="card card-pad row" onClick={() => setSel(e)}

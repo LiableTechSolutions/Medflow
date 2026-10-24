@@ -7,6 +7,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class MedflowApplication {
     public static void main(String[] args) {
+        // A cloud-backup restore asked for last time is put in place before the database opens.
+        com.medflow.license.RestorePending.applyIfAny(args);
         if (!DesktopLauncher.enabled()) {
             SpringApplication.run(MedflowApplication.class, args);
             return;

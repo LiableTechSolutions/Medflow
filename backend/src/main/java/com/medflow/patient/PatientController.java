@@ -37,6 +37,10 @@ public class PatientController {
     private final JdbcClient db;
     private final FieldRules fields;
 
+    /** Webhook events for the public API. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.medflow.webhooks.WebhookService webhooks;
+
     public PatientController(JdbcClient db, FieldRules fields) {
         this.db = db;
         this.fields = fields;
@@ -145,7 +149,10 @@ public class PatientController {
                         blank(p.emergencyName()), Phones.normalize(p.emergencyPhone()), blank(p.idProof()), blank(p.referredBy())).update();
         long id = db.sql("select id from patient where tenant_id=? and uhid=?").params(Tenant.id(), uhid).query(Long.class).single();
         if (anchor != null) joinFamily(id, anchor.id(), p.relation(), req);
-        return get(id);
+        Patient created = get(id);
+        webhooks.publish(Tenant.id(), "patient.created", com.medflow.webhooks.WebhookService.data("id", created.id(), "uhid", created.uhid(), "name", created.fullName(),
+                "phone", created.phone() == null ? "" : created.phone()));
+        return created;
     }
 
     /** Edits clinical and demographic details. The mobile number is changed through /phone so the change is logged. */

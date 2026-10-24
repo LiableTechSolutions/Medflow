@@ -7,6 +7,7 @@ import { Empty, fmtDate, Modal, money, PageHead, PatientPicker, Stat, Status } f
 import { print } from '../app/printDocs'
 import { DataTable } from '../app/DataTable'
 import { WhatsAppButton } from '../app/whatsapp'
+import { Attachments, BillActions } from '../app/extras'
 
 const METHODS = ['CASH', 'UPI', 'CARD', 'INSURANCE', 'BANK']
 
@@ -94,7 +95,9 @@ function InvoiceView({ id, onClose, onChanged }: { id: number; onClose: () => vo
   return (
     <Modal title={`Invoice ${d.invoice.invoiceNo}`} wide onClose={onClose}
       footer={<><span style={{ marginRight: 'auto' }}><WhatsAppButton patientId={d.invoice.patientId} context="invoice"
+        attachPdf={{ path: `/pdf/invoice/${d.invoice.id}`, fileName: `${d.invoice.invoiceNo}.pdf` }}
         vars={{ name: d.invoice.patientName, uhid: d.invoice.uhid, invoiceNo: d.invoice.invoiceNo, amount: money(d.invoice.total), paid: money(d.invoice.paid), balance: money(due) }} /></span>
+        <BillActions kind="INVOICE" id={d.invoice.id} number={d.invoice.invoiceNo} total={d.invoice.total} due={due} name={d.invoice.patientName} />
         <button className="btn secondary" onClick={() => print.invoice(cfg, d)}><Printer size={16} /> Print</button><button className="btn" onClick={onClose}>Done</button></>}>
       <div className="stack">
         <div className="row"><div><b style={{ fontSize: 16 }}>{cfg['brand.name']}</b><div className="small muted">{cfg['brand.address']}</div></div><span className="spacer" />
@@ -126,6 +129,7 @@ function InvoiceView({ id, onClose, onChanged }: { id: number; onClose: () => vo
             <button className="btn" onClick={pay}>Record payment</button>
           </div>
         )}
+        <Attachments entity="invoice" entityId={d.invoice.id} title="Files (insurance papers, receipts)" />
       </div>
     </Modal>
   )
