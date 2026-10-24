@@ -23,3 +23,10 @@ backend/releases/
 backend/cloud-backups/
 backend/data-*/
 .claude/
+
+# Local secrets (Neon connection details etc.) — never commit
+.env
+.env.local
+.env.*.local
+.neon
+node_modules/
